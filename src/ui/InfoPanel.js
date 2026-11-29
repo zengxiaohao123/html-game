@@ -22,21 +22,13 @@ import {
   setFacilityDoorOpen,
   facilityOwnedCreatures,
   DOOR_FACILITIES,
-} from '../systems/CreatureSystem.js';
-import { SKILLS } from '../data/characters.js';
+} from '../systems/CreatureSystem.js';import { SKILLS } from '../data/characters.js';
 import { SPIRITS } from '../data/characters.js';
 import { CHARACTERS } from '../data/characters.js';
 import { VEHICLES } from '../data/vehicles.js';
 import { VehicleSystem } from '../systems/VehicleSystem.js';
 import { getCreatureDef } from '../data/creatures.js';
 import { syncPumpkin } from '../systems/PassiveItemSystem.js';
-import {
-  hasPotatoHardship,
-  potatoCapacity,
-  potatoStoredOf,
-  potatoTotalStored,
-  harvestPotato,
-} from '../systems/PotatoSystem.js';
 import {
   tulipStacks,
   tulipInitialValue,
@@ -53,13 +45,15 @@ import { createEl, qs, iconEl } from './dom.js';
 import { renderTraitBadges, renderContentRows } from './TraitBadges.js';
 import { fieldContentRows } from '../data/fieldTraits.js';
 import { renderTermText } from './TermText.js';
-import { takeStoredToBag } from '../systems/ProduceSystem.js';
 import { isSuppressed } from '../systems/SuppressSystem.js';
-import { isInBlueBreath, syncBlueBreath } from '../systems/BlueBreathSystem.js';
-import { HOPS_MAX } from '../data/fields/hops.js';
-import { MUSHROOM_MAX } from '../data/fields/mushroom.js';
+import { isInBlueBreath } from '../systems/BlueBreathSystem.js';
 import { PUMPKIN_THRESHOLD } from '../data/fields/pumpkin.js';
 import { STARFRUIT_THRESHOLD, STARFRUIT_GAIN } from '../data/fields/starfruit.js';
+import {
+  canViewStorage,
+  storageMetaOf,
+} from '../systems/StorageSystem.js';
+import { StorageBoxUI } from './StorageBoxUI.js';
 
 
 /** 滑入/滑出 transform（§16.4：面板用 top/bottom 双锚点固定高度，只做横向滑入滑出） */
@@ -530,17 +524,7 @@ export class InfoPanel {
     const onTile = refsEqual(playerRef(gs), ref);
     const rows = [];
 
-    if (contentId === 'facility_hops') {
-      const n = Math.max(0, Math.min(HOPS_MAX, Number(cs.hopsStored) || 0));
-      if (!onTile) rows.push(`🍺 已储存 ${n} / ${HOPS_MAX}`);
-    } else if (contentId === 'facility_mushroom') {
-      const n = Math.max(0, Math.min(MUSHROOM_MAX, Number(cs.mushroomStored) || 0));
-      if (!onTile) rows.push(`🍄 已储存 ${n} / ${MUSHROOM_MAX}`);
-      // 水面失效规则由地块描述行统一渲染并整块封禁，此处不再重复
-    } else if (contentId === 'facility_blue_star_fruit') {
-      const n = Math.max(0, Math.min(7, Number(cs.blueStored) || 0));
-      if (!onTile) rows.push(`💙 已储存 ${n} / 7`);
-    } else if (contentId === 'facility_pumpkin') {
+    if (contentId === 'facility_pumpkin') {
       const growth = Math.max(0, Number(cs.pumpkinGrowth) || 0);
       const stored = Math.max(0, Math.min(1, Number(cs.pumpkinStored) || 0));
       rows.push(`🎃 成长值 ${growth} / ${PUMPKIN_THRESHOLD}${stored > 0 ? '（已储存南瓜 ×1）' : ''}`);
@@ -623,254 +607,16 @@ export class InfoPanel {
       }
 
       // 每个设施的功能选项
+      const storageMeta = storageMetaOf(contentId);
+      if (storageMeta) {
+        this._renderStorageOption(gs, ref, tile, onTile, suppressedNow);
+        if (contentId === 'facility_henhouse') {
+          if (onTile) this._renderFeedDeposit(gs, ref, tile);
+          this._renderDoorControl(tile, gs, { name: '鸡舍' });
+        }
+      } else {
+      // 每个设施的功能选项
       switch (contentId) {
-        case 'facility_potato': {
-          // 🥔 土豆田：onTile 时显示滑动条收获（L-04：不在该格时整块不渲染）
-          // 薯道难：所有土豆田块共用容量池，可一次取走全部田块的土豆
-          if (!onTile) break;
-          const sharedPool = hasPotatoHardship(gs);
-          const stored = sharedPool ? potatoTotalStored(gs) : potatoStoredOf(tile);
-          const cap = potatoCapacity(gs);
-          createEl('div', {
-            style: { fontSize: '12px', color: '#666', marginBottom: '6px' },
-            text: `🥔 已储存 ${stored} / ${cap}${sharedPool ? '（所有土豆田块共用）' : ''}`,
-            parent: this.bodyWrap,
-          });
-          const range = this._mkHarvestSlider(this.bodyWrap, stored);
-          const qtyLabel = createEl('div', {
-            style: { fontSize: '13px', color: '#5a4a3a', textAlign: 'center', margin: '4px 0' },
-            text: `选择收获数量：${stored}`,
-            parent: this.bodyWrap,
-          });
-          range.addEventListener('input', () => {
-            qtyLabel.textContent = `选择收获数量：${range.value}`;
-          });
-          createEl('button', {
-            class: 'action-btn',
-            style: { width: '100%', fontSize: '13px', background: '#fff0c0' },
-            text: '🥔 确认收获',
-            disabled: stored <= 0 || suppressedNow,
-            parent: this.bodyWrap,
-            onclick: () => {
-              if (suppressedNow) return;
-              const qty = parseInt(range.value, 10) || 0;
-              if (qty <= 0) return;
-              const { actual } = harvestPotato(gs, ref, qty);
-              if (actual <= 0) return;
-              EventBus.emit(GE.TOAST_SHOW, { text: `🥔 收获 +${actual} 土豆`, duration: 1800 });
-              this._renderBody();
-            },
-          });
-          break;
-        }
-
-        case 'facility_strawberry': {
-          // 🍓 草莓田：onTile + 满时出现"取走草莓"按钮（L-04：不在该格时整块不渲染）
-          if (!onTile) break;
-          const stored = tile.contentState?.strawberryStored ?? 0;
-          const full = stored >= 5;
-          createEl('div', {
-            style: { fontSize: '12px', color: '#666', marginBottom: '6px' },
-            text: `🍓 已储存 ${stored} / 5${full ? '（已满！）' : ''}`,
-            parent: this.bodyWrap,
-          });
-          createEl('button', {
-            class: 'action-btn',
-            style: { width: '100%', fontSize: '13px', background: '#ffcce0' },
-            text: '🍓 取走草莓',
-            disabled: !full || suppressedNow,
-            parent: this.bodyWrap,
-            onclick: () => {
-              if (suppressedNow) return;
-              const curTile = readTile();
-              const cs = curTile.contentState || (curTile.contentState = {});
-              const qty = cs.strawberryStored || 0;
-              if (qty <= 0) return;
-              takeStoredToBag(gs, ref, 'item_strawberry', qty);
-              cs.strawberryStored = 0;
-              syncPumpkin(gs); // A-12
-              EventBus.emit(GE.INVENTORY_CHANGE);
-              this._notifyTileChanged(ref);
-              EventBus.emit(GE.TOAST_SHOW, { text: `🍓 收获 +${qty} 草莓`, duration: 1800 });
-              this._renderBody();
-            },
-          });
-          break;
-        }
-
-        case 'facility_pea': {
-          // 🫛 豌豆架：onTile 时显示滑动条收获（L-04：不在该格时整块不渲染）
-          if (!onTile) break;
-          const stored = tile.contentState?.peaStored ?? 0;
-          createEl('div', {
-            style: { fontSize: '12px', color: '#666', marginBottom: '6px' },
-            text: `🫛 已储存 ${stored} / 10`,
-            parent: this.bodyWrap,
-          });
-          const range = this._mkHarvestSlider(this.bodyWrap, stored);
-          const qtyLabel = createEl('div', {
-            style: { fontSize: '13px', color: '#5a4a3a', textAlign: 'center', margin: '4px 0' },
-            text: `选择收获数量：${stored}`,
-            parent: this.bodyWrap,
-          });
-          range.addEventListener('input', () => {
-            qtyLabel.textContent = `选择收获数量：${range.value}`;
-          });
-          createEl('button', {
-            class: 'action-btn',
-            style: { width: '100%', fontSize: '13px', background: '#d0f0d0' },
-            text: '🫛 确认收获',
-            disabled: stored <= 0 || suppressedNow,
-            parent: this.bodyWrap,
-            onclick: () => {
-              if (suppressedNow) return;
-              const qty = parseInt(range.value, 10) || 0;
-              if (qty <= 0) return;
-              const curTile = readTile();
-              const cs = curTile.contentState || (curTile.contentState = {});
-              const actually = Math.min(qty, cs.peaStored || 0);
-              takeStoredToBag(gs, ref, 'item_pea', actually);
-              cs.peaStored = (cs.peaStored || 0) - actually;
-              syncPumpkin(gs); // A-12
-              EventBus.emit(GE.INVENTORY_CHANGE);
-              this._notifyTileChanged(ref);
-              EventBus.emit(GE.TOAST_SHOW, { text: `🫛 收获 +${actually} 豌豆`, duration: 1800 });
-              this._renderBody();
-            },
-          });
-          break;
-        }
-
-        case 'facility_hops': {
-          // 🍺 啤酒花田块：身处该格时滑动条取走储存（经过时也会自动取走）
-          if (!onTile) break;
-          const stored = Math.max(0, Math.min(HOPS_MAX, Number(tile.contentState?.hopsStored) || 0));
-          createEl('div', {
-            style: { fontSize: '12px', color: '#666', marginBottom: '6px' },
-            text: `🍺 已储存 ${stored} / ${HOPS_MAX}`,
-            parent: this.bodyWrap,
-          });
-          const range = this._mkHarvestSlider(this.bodyWrap, stored);
-          const qtyLabel = createEl('div', {
-            style: { fontSize: '13px', color: '#5a4a3a', textAlign: 'center', margin: '4px 0' },
-            text: `选择取走数量：${stored}`,
-            parent: this.bodyWrap,
-          });
-          range.addEventListener('input', () => {
-            qtyLabel.textContent = `选择取走数量：${range.value}`;
-          });
-          createEl('button', {
-            class: 'action-btn',
-            style: { width: '100%', fontSize: '13px', background: '#e8d8a0' },
-            text: '🍺 取走啤酒花',
-            disabled: stored <= 0 || suppressedNow,
-            parent: this.bodyWrap,
-            onclick: () => {
-              if (suppressedNow) return;
-              const qty = parseInt(range.value, 10) || 0;
-              if (qty <= 0) return;
-              const curTile = readTile();
-              const cs = curTile.contentState || (curTile.contentState = {});
-              const actually = Math.min(qty, cs.hopsStored || 0);
-              if (actually <= 0) return;
-              takeStoredToBag(gs, ref, 'item_hops', actually);
-              cs.hopsStored = (cs.hopsStored || 0) - actually;
-              syncPumpkin(gs);
-              this._notifyTileChanged(ref);
-              EventBus.emit(GE.TOAST_SHOW, { text: `🍺 取走 +${actually} 啤酒花`, duration: 1800 });
-              this._renderBody();
-            },
-          });
-          break;
-        }
-
-        case 'facility_mushroom': {
-          // 🍄 蘑菇田块：身处该格时滑动条取走储存
-          if (!onTile) break;
-          const stored = Math.max(0, Math.min(MUSHROOM_MAX, Number(tile.contentState?.mushroomStored) || 0));
-          createEl('div', {
-            style: { fontSize: '12px', color: '#666', marginBottom: '6px' },
-            text: `🍄 已储存 ${stored} / ${MUSHROOM_MAX}`,
-            parent: this.bodyWrap,
-          });
-          const range = this._mkHarvestSlider(this.bodyWrap, stored);
-          const qtyLabel = createEl('div', {
-            style: { fontSize: '13px', color: '#5a4a3a', textAlign: 'center', margin: '4px 0' },
-            text: `选择取走数量：${stored}`,
-            parent: this.bodyWrap,
-          });
-          range.addEventListener('input', () => {
-            qtyLabel.textContent = `选择取走数量：${range.value}`;
-          });
-          createEl('button', {
-            class: 'action-btn',
-            style: { width: '100%', fontSize: '13px', background: '#e0d0c0' },
-            text: '🍄 取走蘑菇',
-            disabled: stored <= 0 || suppressedNow,
-            parent: this.bodyWrap,
-            onclick: () => {
-              if (suppressedNow) return;
-              const qty = parseInt(range.value, 10) || 0;
-              if (qty <= 0) return;
-              const curTile = readTile();
-              const cs = curTile.contentState || (curTile.contentState = {});
-              const actually = Math.min(qty, cs.mushroomStored || 0);
-              if (actually <= 0) return;
-              takeStoredToBag(gs, ref, 'item_mushroom', actually);
-              cs.mushroomStored = (cs.mushroomStored || 0) - actually;
-              syncPumpkin(gs);
-              this._notifyTileChanged(ref);
-              EventBus.emit(GE.TOAST_SHOW, { text: `🍄 取走 +${actually} 蘑菇`, duration: 1800 });
-              this._renderBody();
-            },
-          });
-          break;
-        }
-
-        case 'facility_blue_star_fruit': {
-          // 💙 蓝星果田块：身处该格时滑动条取走储存；取走后蓝息范围同步收缩
-          if (!onTile) break;
-          const stored = Math.max(0, Math.min(7, Number(tile.contentState?.blueStored) || 0));
-          createEl('div', {
-            style: { fontSize: '12px', color: '#666', marginBottom: '6px' },
-            text: `💙 已储存 ${stored} / 7`,
-            parent: this.bodyWrap,
-          });
-          const range = this._mkHarvestSlider(this.bodyWrap, stored);
-          const qtyLabel = createEl('div', {
-            style: { fontSize: '13px', color: '#5a4a3a', textAlign: 'center', margin: '4px 0' },
-            text: `选择取走数量：${stored}`,
-            parent: this.bodyWrap,
-          });
-          range.addEventListener('input', () => {
-            qtyLabel.textContent = `选择取走数量：${range.value}`;
-          });
-          createEl('button', {
-            class: 'action-btn',
-            style: { width: '100%', fontSize: '13px', background: '#cfe4ff' },
-            text: '💙 取走蓝星果',
-            disabled: stored <= 0 || suppressedNow,
-            parent: this.bodyWrap,
-            onclick: () => {
-              if (suppressedNow) return;
-              const qty = parseInt(range.value, 10) || 0;
-              if (qty <= 0) return;
-              const curTile = readTile();
-              const cs = curTile.contentState || (curTile.contentState = {});
-              const actually = Math.min(qty, cs.blueStored || 0);
-              if (actually <= 0) return;
-              takeStoredToBag(gs, ref, 'item_blue_starfruit', actually);
-              cs.blueStored = (cs.blueStored || 0) - actually;
-              syncPumpkin(gs);
-              syncBlueBreath(gs);
-              this._notifyTileChanged(ref);
-              EventBus.emit(GE.TOAST_SHOW, { text: `💙 取走 +${actually} 蓝星果`, duration: 1800 });
-              this._renderBody();
-            },
-          });
-          break;
-        }
-
         case 'facility_tulip': {
           // 🌷 郁金香：随时可点采摘
           // 魔导书体系：内部价值可为负（真实累加）；无《泡沫》时对外显示 max(0, 价值)、按 0 结算
@@ -980,140 +726,6 @@ export class InfoPanel {
           break;
         }
 
-        case 'facility_henhouse': {
-          // 🐔 鸡舍：onTile 时显示鸡蛋收获（普通/优质分开占格）+ 投放饲料；随时显示开门/关门
-          // 2026-11-04 裁决①：鸡蛋与优质蛋共享同一储存额度（合计上限 10），满额产出直接丢弃；
-          //   收获进背包时鸡蛋与优质蛋为两个不同物品分别占格。
-          // 2026-11-04 裁决③：「投放饲料」真实 UI 入口（背包稻草/小麦 → 鸡舍储存），与取回逻辑对称。
-          const stored = tile.contentState?.eggStored ?? 0;
-          const storedGolden = tile.contentState?.eggStoredGolden ?? 0;
-          const storedTotal = stored + storedGolden;
-          if (onTile) {
-            createEl('div', {
-              style: { fontSize: '12px', color: '#666', marginBottom: '6px' },
-              text: `🥚 已储存 ${storedTotal} / 10${storedGolden > 0 ? `（含 ⭐ 优质蛋 ${storedGolden}）` : ''}`,
-              parent: this.bodyWrap,
-            });
-            // ── 收获：普通鸡蛋 ──
-            const range = this._mkHarvestSlider(this.bodyWrap, stored);
-            const qtyLabel = createEl('div', {
-              style: { fontSize: '13px', color: '#5a4a3a', textAlign: 'center', margin: '4px 0' },
-              text: `选择收获数量：${stored}`,
-              parent: this.bodyWrap,
-            });
-            range.addEventListener('input', () => {
-              qtyLabel.textContent = `选择收获数量：${range.value}`;
-            });
-            createEl('button', {
-              class: 'action-btn',
-              style: { width: '100%', fontSize: '13px', background: '#fff0c0', marginBottom: '6px' },
-              text: '🥚 确认收获鸡蛋',
-              disabled: stored <= 0,
-              parent: this.bodyWrap,
-              onclick: () => {
-                const qty = parseInt(range.value, 10) || 0;
-                if (qty <= 0) return;
-                const curTile = readTile();
-                const cs = curTile.contentState || (curTile.contentState = {});
-                const actually = Math.min(qty, cs.eggStored || 0);
-                InventorySystem.addItem(gs, 'item_egg', actually);
-                cs.eggStored = (cs.eggStored || 0) - actually;
-                EventBus.emit(GE.INVENTORY_CHANGE);
-                this._notifyTileChanged(ref);
-                EventBus.emit(GE.TOAST_SHOW, { text: `🥚 收获 +${actually} 鸡蛋`, duration: 1800 });
-                this._renderBody();
-              },
-            });
-            // ── 收获：优质蛋（与鸡蛋为不同物品，分别占格） ──
-            if (storedGolden > 0) {
-              const rangeG = this._mkHarvestSlider(this.bodyWrap, storedGolden);
-              const qtyLabelG = createEl('div', {
-                style: { fontSize: '13px', color: '#5a4a3a', textAlign: 'center', margin: '4px 0' },
-                text: `选择优质蛋收获数量：${storedGolden}`,
-                parent: this.bodyWrap,
-              });
-              rangeG.addEventListener('input', () => {
-                qtyLabelG.textContent = `选择优质蛋收获数量：${rangeG.value}`;
-              });
-              createEl('button', {
-                class: 'action-btn',
-                style: { width: '100%', fontSize: '13px', background: '#ffe8a0', marginBottom: '6px' },
-                text: '⭐ 确认收获优质蛋',
-                parent: this.bodyWrap,
-                onclick: () => {
-                  const qty = parseInt(rangeG.value, 10) || 0;
-                  if (qty <= 0) return;
-                  const curTile = readTile();
-                  const cs = curTile.contentState || (curTile.contentState = {});
-                  const actually = Math.min(qty, cs.eggStoredGolden || 0);
-                  InventorySystem.addItem(gs, 'item_golden_egg', actually);
-                  cs.eggStoredGolden = (cs.eggStoredGolden || 0) - actually;
-                  EventBus.emit(GE.INVENTORY_CHANGE);
-                  this._notifyTileChanged(ref);
-                  EventBus.emit(GE.TOAST_SHOW, { text: `⭐ 收获 +${actually} 优质蛋`, duration: 1800 });
-                  this._renderBody();
-                },
-              });
-            }
-            // ── 投放饲料（裁决③：背包 → 鸡舍储存，与取回逻辑对称） ──
-            const strawBag = InventorySystem.countItem(gs, 'item_rice_straw');
-            const wheatBag = InventorySystem.countItem(gs, 'item_wheat');
-            const feedStore = tile.contentState?.henhouseFeed || {};
-            createEl('div', {
-              style: { fontSize: '12px', color: '#666', margin: '8px 0 4px' },
-              text: '🌾 投放饲料（背包 → 鸡舍储存）',
-              parent: this.bodyWrap,
-            });
-            createEl('div', {
-              style: { fontSize: '12px', color: '#8a7a5a', marginBottom: '4px' },
-              text: `稻草：背包 ${strawBag} / 已存 ${feedStore.item_rice_straw || 0} · 小麦：背包 ${wheatBag} / 已存 ${feedStore.item_wheat || 0}`,
-              parent: this.bodyWrap,
-            });
-            const feedMax = Math.max(strawBag, wheatBag);
-            if (feedMax > 0) {
-              const feedRange = this._mkHarvestSlider(this.bodyWrap, feedMax);
-              feedRange.value = '1';
-              const feedLabel = createEl('div', {
-                style: { fontSize: '13px', color: '#5a4a3a', textAlign: 'center', margin: '4px 0' },
-                text: '选择投放数量：1',
-                parent: this.bodyWrap,
-              });
-              feedRange.addEventListener('input', () => {
-                feedLabel.textContent = `选择投放数量：${feedRange.value}`;
-              });
-              const mkDeposit = (itemId, name, bg) => createEl('button', {
-                class: 'action-btn',
-                style: { width: '100%', fontSize: '13px', background: bg, marginBottom: '6px' },
-                text: `🌾 投放${name}`,
-                disabled: InventorySystem.countItem(gs, itemId) <= 0,
-                parent: this.bodyWrap,
-                onclick: () => {
-                  const qty = parseInt(feedRange.value, 10) || 0;
-                  if (qty <= 0) return;
-                  const r = depositHenhouseFeed(gs, ref, itemId, qty);
-                  if (!r.ok) {
-                    EventBus.emit(GE.TOAST_SHOW, { text: '🌾 背包中没有可投放的饲料', duration: 1500 });
-                    return;
-                  }
-                  EventBus.emit(GE.TOAST_SHOW, { text: `🌾 已投放 ${name} ×${r.deposited} 进鸡舍储存`, duration: 1600 });
-                  this._renderBody();
-                },
-              });
-              mkDeposit('item_rice_straw', '稻草', '#d8f0c0');
-              mkDeposit('item_wheat', '小麦', '#f0e0b0');
-            }
-          } else {
-            createEl('div', {
-              style: { fontSize: '12px', color: '#aaa', textAlign: 'center', margin: '6px 0' },
-              text: `（走到该格可收获 🥚 ${storedTotal}/10、投放饲料）`,
-              parent: this.bodyWrap,
-            });
-          }
-          // 随时可点：开门/关门（真实收纳 / 放回，不消耗行动力、不占回合）
-          this._renderDoorControl(tile, gs, { name: '鸡舍' });
-          break;
-        }
-
         case 'facility_slimehouse': {
           // 🟢 史莱姆屋：随时显示开门/关门（逻辑同鸡舍）
           this._renderDoorControl(tile, gs, { name: '史莱姆屋' });
@@ -1124,6 +736,7 @@ export class InfoPanel {
           // L-04：无功能选项的设施不渲染占位（区块整体已在上方按白名单过滤）
           break;
         }
+      }
       }
 
       // "前往"按钮在下面统一渲染（任何格都能前往，§7）
@@ -1432,23 +1045,84 @@ export class InfoPanel {
    */
   _promoteActionButtons() {
     if (!this.actionWrap) return;
-    const btns = Array.from(this.bodyWrap.children || [])
-      .filter((el) => el.classList && el.classList.contains('action-btn'));
+    const btns = [];
+    const walk = (node) => {
+      for (const ch of (node.children || [])) {
+        if (ch.classList && ch.classList.contains('action-btn')) btns.push(ch);
+        else walk(ch);
+      }
+    };
+    walk(this.bodyWrap);
     for (const b of btns) this.actionWrap.appendChild(b);
     this.actionWrap.style.display = this.actionWrap.children.length > 0 ? 'flex' : 'none';
   }
 
   /** 收获滑动条（§16.4：较大，可占两行高度） */
-  _mkHarvestSlider(parent, stored) {
-    const wrap = createEl('div', {
-      style: { padding: '8px 2px', marginBottom: '4px' },
-      parent,
+  /** 储存类田块的统一入口：只显示「查看储存」选项，不在信息区暴露箱内数量 */
+  _renderStorageOption(gs, ref, tile, onTile, suppressedNow) {
+    const meta = storageMetaOf(tile.contentId);
+    if (!meta) return;
+    if (suppressedNow) return; // 压制提示已在上方统一渲染
+
+    if (!canViewStorage(gs, ref)) {
+      createEl('div', {
+        style: { fontSize: '12px', color: '#aaa', textAlign: 'center', margin: '6px 0' },
+        text: '（走到该格可查看储存）',
+        parent: this.bodyWrap,
+      });
+      return;
+    }
+
+    createEl('button', {
+      class: 'action-btn',
+      style: { width: '100%', fontSize: '13px', background: '#e0f0ff', marginBottom: '6px' },
+      text: '📦 查看储存',
+      parent: this.bodyWrap,
+      onclick: () => StorageBoxUI.open(gs, ref),
     });
-    return createEl('input', {
-      attrs: { type: 'range', min: 0, max: stored, value: stored, step: 1 },
-      style: { width: '100%', height: '26px', display: 'block', accentColor: '#e8a900', cursor: 'pointer' },
-      parent: wrap,
+  }
+
+  /** 鸡舍投放饲料（不再使用滑动条）：1 个 / 全部 */
+  _renderFeedDeposit(gs, ref, tile) {
+    const strawBag = InventorySystem.countItem(gs, 'item_rice_straw');
+    const wheatBag = InventorySystem.countItem(gs, 'item_wheat');
+    const feedStore = tile.contentState?.henhouseFeed || {};
+    createEl('div', {
+      style: { fontSize: '12px', color: '#666', margin: '8px 0 4px' },
+      text: '🌾 投放饲料（背包 → 鸡舍储存）',
+      parent: this.bodyWrap,
     });
+    createEl('div', {
+      style: { fontSize: '12px', color: '#8a7a5a', marginBottom: '4px' },
+      text: `稻草：背包 ${strawBag} / 已存 ${feedStore.item_rice_straw || 0} · 小麦：背包 ${wheatBag} / 已存 ${feedStore.item_wheat || 0}`,
+      parent: this.bodyWrap,
+    });
+    const mkDeposit = (itemId, name, bg, bag) => {
+      const row = createEl('div', {
+        style: { display: 'flex', gap: '6px', marginBottom: '6px' },
+        parent: this.bodyWrap,
+      });
+      const mkBtn = (label, qty) => createEl('button', {
+        class: 'action-btn',
+        style: { flex: '1', fontSize: '12px', background: bg },
+        text: label,
+        disabled: bag <= 0,
+        parent: row,
+        onclick: () => {
+          const r = depositHenhouseFeed(gs, ref, itemId, qty);
+          if (!r.ok) {
+            EventBus.emit(GE.TOAST_SHOW, { text: '🌾 背包中没有可投放的饲料', duration: 1500 });
+            return;
+          }
+          EventBus.emit(GE.TOAST_SHOW, { text: `🌾 已投放 ${name} ×${r.deposited} 进鸡舍储存`, duration: 1600 });
+          this._renderBody();
+        },
+      });
+      mkBtn(`🌾 投放${name} ×1`, 1);
+      mkBtn('全部', bag);
+    };
+    mkDeposit('item_rice_straw', '稻草', '#d8f0c0', strawBag);
+    mkDeposit('item_wheat', '小麦', '#f0e0b0', wheatBag);
   }
 
   // ════════════════════════════════════════════════════════════

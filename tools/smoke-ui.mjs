@@ -708,13 +708,13 @@ head_('取走型特性受【压制】约束：被压制时不能取走');
   tile.placedItems = [];
   gs.player.x = 3; // 草莓为【进入时】取走：玩家需在该格
   infoPanel.selectTile(3);
-  const btnSuppressed = buttonsWithText(infoPanel.root, '取走草莓')[0];
-  assert(btnSuppressed && btnSuppressed.disabled, '被压制：储存已满也不能取走（按钮禁用）');
+  const btnSuppressed = buttonsWithText(infoPanel.root, '查看储存')[0];
+  assert(!btnSuppressed, '被压制：不显示查看储存入口');
   assert(hasText(infoPanel.root, '取走类特性失效'), '被压制：信息区给出取走失效提示');
   tile.contentState.suppressUntilDay = 0;
   infoPanel._renderBody();
-  const btnNormal = buttonsWithText(infoPanel.root, '取走草莓')[0];
-  assert(btnNormal && !btnNormal.disabled, '未压制：储存满时取走按钮可用');
+  const btnNormal = buttonsWithText(infoPanel.root, '查看储存')[0];
+  assert(btnNormal && !btnNormal.disabled, '未压制：查看储存入口可用');
   tile.contentId = saved.contentId;
   tile.contentState = saved.contentState;
   tile.placedItems = saved.placedItems;
@@ -1595,10 +1595,10 @@ head_('第 7 批：鸡舍面板（共享额度 + 分别收获 + 投放饲料）'
   InventorySystem.addItem(gs, 'item_wheat', 2);
   InventorySystem.addItem(gs, 'item_rice_straw', 1);
   infoPanel.selectTile(henTile.idx);
-  assert(hasText(infoPanel.root, '5 / 10'), '共享额度合计显示 5/10（普通 3 + 优质 2）');
-  assert(hasText(infoPanel.root, '优质蛋 2'), '优质蛋数量单独显示');
-  assert(buttonsWithText(infoPanel.root, '确认收获鸡蛋').length === 1, '普通鸡蛋收获按钮存在');
-  assert(buttonsWithText(infoPanel.root, '确认收获优质蛋').length === 1, '优质蛋收获按钮存在（两物分别占格）');
+  assert(!hasText(infoPanel.root, '5 / 10'), '信息区不再暴露鸡舍箱内数量');
+  assert(buttonsWithText(infoPanel.root, '查看储存').length === 1, '鸡舍储存箱入口存在');
+  assert(buttonsWithText(infoPanel.root, '确认收获鸡蛋').length === 0, '旧鸡蛋收获按钮已移除');
+  assert(buttonsWithText(infoPanel.root, '确认收获优质蛋').length === 0, '旧优质蛋收获按钮已移除');
   assert(hasText(infoPanel.root, '投放饲料'), '「投放饲料」区存在');
   assert(buttonsWithText(infoPanel.root, '投放稻草').length === 1 && buttonsWithText(infoPanel.root, '投放小麦').length === 1,
     '稻草 / 小麦投放按钮存在');
@@ -1830,7 +1830,7 @@ head_('小径修复：栅栏内容 tab / 地形只在状态 tab / 单位同格�
   EventBus.emit(GE.FENCE_TILE_CLICKED, { fenceIdx: fi });
   assert(hasText(infoPanel.root, '⚡ 功能选项（你在该格）'),
     '生效小径格上的土豆田块 → 显示功能选项区');
-  assert(hasText(infoPanel.root, '🥔 确认收获'), '生效小径格上的土豆田块 → 显示「确认收获」专属选项');
+  assert(hasText(infoPanel.root, '📦 查看储存'), '生效小径格上的土豆田块 → 显示「查看储存」专属选项');
   // 收获结算本身由 smoke-path 的 ref 级用例覆盖（UI 假 DOM 不支持 range 输入取值）
 
   // 鸡舍（随时可开关门）：显示门状态 + 开关门选项

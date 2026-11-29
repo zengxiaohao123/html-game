@@ -1,0 +1,359 @@
+// src/systems/StorageSystem.js
+// 田块储存系统（条目化）+ 储存箱数据层
+//
+// 口径（用户 2026-11-29 裁定）：
+//   · 容量按「个数」计算；理论容量 = 30 格 × 每格 99 个（叠放遵循物品本身规则）
+//   · 真实容量由田块（设施）的储存上限决定；达到上限后即使箱内还有空格也不再产出/储存
+//   · 储存以「条目」表示：{ itemId, qty, value?, tags? }
+//     - 新数据写在 tile.contentState.storage（数组）
+//     - 旧数据（strawberryStored / potatoStored / eggStored…）通过适配器合并读取，取走时回写旧字段
+//   · 「进入时」= 站在该格期间均可查看/取走，可反复开/关窗口
+//   · 草莓等「满时取走」田块：未满时禁用普通鼠标取走与一键取走
+//   · 被【压制】时不可查看储存，已打开的窗口由 UI 关闭
+//   · 薯道难：任意土豆田块都能打开公共池，实际容量按土豆规则，理论上限仍是 30×99
+
+import { getTile, contentEntries, playerRef, refsEqual, isFenceRef } from '../core/TileAccess.js';
+import { ITEMS } from '../data/items.js';
+import { EventBus } from '../core/EventBus.js';
+import { GE } from '../core/GameEvents.js';
+import { isSuppressed } from './SuppressSystem.js';
+import { takeStoredToBag } from './ProduceSystem.js';
+import { syncPumpkin } from './PassiveItemSystem.js';
+import { syncBlueBreath } from './BlueBreathSystem.js';
+import {
+  hasPotatoHardship,
+  potatoCapacity,
+  potatoStoredOf,
+  potatoTotalStored,
+  harvestPotato,
+  POTATO_ID,
+} from './PotatoSystem.js';
+import { HOPS_MAX } from '../data/fields/hops.js';
+import { MUSHROOM_MAX } from '../data/fields/mushroom.js';
+
+/** 储存箱理论格数与每格叠放上限 */
+export const STORAGE_SLOTS = 30;
+export const STORAGE_SLOT_STACK = 99;
+export const STORAGE_THEORETICAL_CAP = STORAGE_SLOTS * STORAGE_SLOT_STACK;
+
+/**
+ * 储存类田块元数据。
+ * entries[].legacyKey：旧字段名（contentState 上）
+ * entries[].feedKey：鸡舍饲料（contentState.henhouseFeed[feedKey]）
+ * entries[].capGroup：同一上限分组（鸡舍鸡蛋/优质蛋共用 10，饲料不计入）
+ * viewRule / takeRule：'onTile' | 'anytime' | 'full'
+ */
+export const STORAGE_META = {
+  facility_potato: {
+    title: '土豆',
+    viewRule: 'onTile',
+    takeRule: 'onTile',
+    shared: 'potato',
+    entries: [{ itemId: 'item_potato', legacyKey: 'potatoStored' }],
+  },
+  facility_strawberry: {
+    title: '草莓',
+    cap: 5,
+    viewRule: 'onTile',
+    takeRule: 'full',
+    entries: [{ itemId: 'item_strawberry', legacyKey: 'strawberryStored' }],
+  },
+  facility_pea: {
+    title: '豌豆',
+    cap: 10,
+    viewRule: 'onTile',
+    takeRule: 'onTile',
+    entries: [{ itemId: 'item_pea', legacyKey: 'peaStored' }],
+  },
+  facility_hops: {
+    title: '啤酒花',
+    cap: HOPS_MAX,
+    viewRule: 'onTile',
+    takeRule: 'onTile',
+    entries: [{ itemId: 'item_hops', legacyKey: 'hopsStored' }],
+  },
+  facility_mushroom: {
+    title: '蘑菇',
+    cap: MUSHROOM_MAX,
+    viewRule: 'onTile',
+    takeRule: 'onTile',
+    entries: [{ itemId: 'item_mushroom', legacyKey: 'mushroomStored' }],
+  },
+  facility_blue_star_fruit: {
+    title: '蓝星果',
+    cap: 7,
+    viewRule: 'onTile',
+    takeRule: 'onTile',
+    effectOnTake: 'blueBreath',
+    entries: [{ itemId: 'item_blue_starfruit', legacyKey: 'blueStored' }],
+  },
+  facility_henhouse: {
+    title: '鸡舍',
+    cap: 10,
+    viewRule: 'onTile',
+    takeRule: 'onTile',
+    entries: [
+      { itemId: 'item_egg', legacyKey: 'eggStored', capGroup: 'egg' },
+      { itemId: 'item_golden_egg', legacyKey: 'eggStoredGolden', capGroup: 'egg' },
+      { itemId: 'item_rice_straw', feedKey: 'item_rice_straw' },
+      { itemId: 'item_wheat', feedKey: 'item_wheat' },
+    ],
+  },
+};
+
+export function storageMetaOf(contentId) {
+  return STORAGE_META[contentId] || null;
+}
+
+export function isStorageContent(contentId) {
+  return !!STORAGE_META[contentId];
+}
+
+function csOf(tile) {
+  if (!tile) return {};
+  return tile.contentState || (tile.contentState = {});
+}
+
+/** 理论容量（30 格 × 99） */
+export function theoreticalCapacity() {
+  return STORAGE_THEORETICAL_CAP;
+}
+
+/**
+ * 该田块实际储存上限（个数）；无明确上限时取理论上限。
+ * 鸡舍的 cap 只约束鸡蛋组，饲料不占鸡蛋上限（但仍占理论格数）。
+ */
+export function capacityOf(gs, ref) {
+  const tile = getTile(gs, ref);
+  const meta = storageMetaOf(tile?.contentId);
+  if (!meta) return 0;
+  if (tile.contentId === POTATO_ID) return potatoCapacity(gs);
+  if (Number.isFinite(meta.cap)) return meta.cap;
+  return STORAGE_THEORETICAL_CAP;
+}
+
+/**
+ * 条目化视图：canonical cs.storage + 旧字段适配 + 薯道难公共池聚合。
+ * 每项：{ itemId, qty, value?, tags?, legacyKey?, feedKey?, shared? }
+ */
+export function getEntries(gs, ref) {
+  const tile = getTile(gs, ref);
+  const meta = storageMetaOf(tile?.contentId);
+  if (!tile || !meta) return [];
+  const cs = csOf(tile);
+
+  // 薯道难：所有土豆田块共用一份公共池
+  if (meta.shared === 'potato' && hasPotatoHardship(gs)) {
+    const total = potatoTotalStored(gs);
+    return total > 0
+      ? [{ itemId: 'item_potato', qty: total, shared: 'potato' }]
+      : [];
+  }
+
+  const out = [];
+  // 1) 条目化新结构
+  if (Array.isArray(cs.storage)) {
+    for (const e of cs.storage) {
+      if (!e || !e.itemId) continue;
+      const qty = Math.max(0, Math.floor(Number(e.qty) || 0));
+      if (qty <= 0) continue;
+      out.push({
+        itemId: e.itemId,
+        qty,
+        value: e.value,
+        tags: Array.isArray(e.tags) ? e.tags.slice() : undefined,
+        canonical: true,
+      });
+    }
+  }
+  // 2) 旧字段适配
+  for (const e of meta.entries) {
+    let qty = 0;
+    if (e.legacyKey) qty = Math.max(0, Math.floor(Number(cs[e.legacyKey]) || 0));
+    else if (e.feedKey) qty = Math.max(0, Math.floor(Number(cs.henhouseFeed?.[e.feedKey]) || 0));
+    if (qty <= 0) continue;
+    // 已有条目化同物品时合并展示（取走仍按各自来源分别回写）
+    const same = out.find((x) => x.itemId === e.itemId && !x.shared);
+    if (same && same.canonical) {
+      same.qty += qty;
+      same.legacyQty = qty;
+      same.legacyKey = e.legacyKey;
+      same.feedKey = e.feedKey;
+      continue;
+    }
+    out.push({
+      itemId: e.itemId,
+      qty,
+      legacyKey: e.legacyKey,
+      feedKey: e.feedKey,
+      capGroup: e.capGroup,
+    });
+  }
+  return out;
+}
+
+/** 当前总储存个数（不含薯道难共享池的跨块重复计数） */
+export function totalStored(gs, ref) {
+  return getEntries(gs, ref).reduce((sum, e) => sum + e.qty, 0);
+}
+
+/** 鸡蛋组数量（鸡舍专用；饲料不计入） */
+export function eggStoredTotal(gs, ref) {
+  const meta = storageMetaOf(getTile(gs, ref)?.contentId);
+  if (!meta?.entries?.some((e) => e.capGroup === 'egg')) return 0;
+  return getEntries(gs, ref)
+    .filter((e) => meta.entries.find((m) => m.itemId === e.itemId)?.capGroup === 'egg')
+    .reduce((sum, e) => sum + e.qty, 0);
+}
+
+/** 是否达到该田块的实际上限（草莓「满时取走」以此判定） */
+export function isStorageFull(gs, ref) {
+  const tile = getTile(gs, ref);
+  const meta = storageMetaOf(tile?.contentId);
+  if (!meta) return false;
+  const cap = capacityOf(gs, ref);
+  if (meta.entries?.some((e) => e.capGroup === 'egg')) {
+    return eggStoredTotal(gs, ref) >= cap;
+  }
+  return totalStored(gs, ref) >= cap;
+}
+
+/** 查看规则：进入时 = 站在该格期间；压制时一律不可查看 */
+export function canViewStorage(gs, ref) {
+  const tile = getTile(gs, ref);
+  const meta = storageMetaOf(tile?.contentId);
+  if (!tile || !meta) return false;
+  if (isSuppressed(gs, ref)) return false;
+  if (meta.viewRule === 'anytime') return true;
+  return refsEqual(playerRef(gs), ref);
+}
+
+/** 该储存箱当前是否允许取走（草莓未满时禁用全部取走） */
+export function canTakeStorage(gs, ref) {
+  const tile = getTile(gs, ref);
+  const meta = storageMetaOf(tile?.contentId);
+  if (!tile || !meta) return false;
+  if (!canViewStorage(gs, ref)) return false;
+  if (meta.takeRule === 'full') return isStorageFull(gs, ref);
+  return true;
+}
+
+/** 单个条目的可叠放上限：遵循物品本身规则（此处默认 99） */
+export function stackLimitOf(itemId) {
+  const def = ITEMS[itemId];
+  const n = Number(def?.stackLimit ?? def?.maxStack);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : STORAGE_SLOT_STACK;
+}
+
+function notifyTile(gs, ref) {
+  if (typeof ref === 'number') EventBus.emit(GE.TILE_UPDATED, { tileIdx: ref });
+  else if (isFenceRef(ref)) EventBus.emit(GE.FENCE_TILE_UPDATED, { tileRef: ref });
+}
+
+/**
+ * 从储存箱取走某个条目。
+ * @param {object} gs
+ * @param {number|object} ref
+ * @param {object} entry getEntries() 返回的条目
+ * @param {number} qty
+ * @returns {number} 实际取走数量
+ */
+export function takeEntry(gs, ref, entry, qty) {
+  if (!entry || !canTakeStorage(gs, ref)) return 0;
+  let n = Math.max(0, Math.floor(Number(qty) || 0));
+  if (n <= 0) return 0;
+
+  // 薯道难公共池
+  if (entry.shared === 'potato') {
+    const { actual } = harvestPotato(gs, ref, n);
+    return actual;
+  }
+
+  n = Math.min(n, entry.qty);
+  if (n <= 0) return 0;
+
+  const tile = getTile(gs, ref);
+  if (!tile) return 0;
+  const cs = csOf(tile);
+  const meta = storageMetaOf(tile.contentId);
+
+  let remain = n;
+  // 1) 条目化结构
+  if (Array.isArray(cs.storage)) {
+    for (const e of cs.storage) {
+      if (remain <= 0) break;
+      if (e.itemId !== entry.itemId || Number(e.qty) <= 0) continue;
+      const take = Math.min(Math.floor(Number(e.qty) || 0), remain);
+      e.qty = Number(e.qty) - take;
+      remain -= take;
+    }
+    cs.storage = cs.storage.filter((e) => e && Number(e.qty) > 0);
+  }
+  // 2) 旧字段回写
+  if (remain > 0) {
+    if (entry.legacyKey) {
+      const have = Math.max(0, Math.floor(Number(cs[entry.legacyKey]) || 0));
+      const take = Math.min(have, remain);
+      cs[entry.legacyKey] = have - take;
+      remain -= take;
+    } else if (entry.feedKey) {
+      const fed = cs.henhouseFeed || (cs.henhouseFeed = {});
+      const have = Math.max(0, Math.floor(Number(fed[entry.feedKey]) || 0));
+      const take = Math.min(have, remain);
+      fed[entry.feedKey] = have - take;
+      remain -= take;
+    } else {
+      // 条目化同物品还有剩余（未标记 canonical 的合并条目）
+      const targetMeta = meta?.entries?.find((m) => m.itemId === entry.itemId);
+      if (targetMeta?.legacyKey) {
+        const have = Math.max(0, Math.floor(Number(cs[targetMeta.legacyKey]) || 0));
+        const take = Math.min(have, remain);
+        cs[targetMeta.legacyKey] = have - take;
+        remain -= take;
+      }
+    }
+  }
+
+  const actual = n - remain;
+  if (actual <= 0) return 0;
+
+  takeStoredToBag(gs, ref, entry.itemId, actual);
+  syncPumpkin(gs);
+  if (meta?.effectOnTake === 'blueBreath') syncBlueBreath(gs);
+  EventBus.emit(GE.INVENTORY_CHANGE);
+  notifyTile(gs, ref);
+  return actual;
+}
+
+/** 一键取走：按当前可取的条目全部取走 */
+export function takeAll(gs, ref) {
+  if (!canTakeStorage(gs, ref)) return 0;
+  const entries = getEntries(gs, ref);
+  let total = 0;
+  for (const e of entries) {
+    total += takeEntry(gs, ref, e, e.qty);
+  }
+  return total;
+}
+
+export const StorageSystem = {
+  STORAGE_SLOTS,
+  STORAGE_SLOT_STACK,
+  STORAGE_THEORETICAL_CAP,
+  STORAGE_META,
+  storageMetaOf,
+  isStorageContent,
+  theoreticalCapacity,
+  capacityOf,
+  getEntries,
+  totalStored,
+  eggStoredTotal,
+  isStorageFull,
+  canViewStorage,
+  canTakeStorage,
+  stackLimitOf,
+  takeEntry,
+  takeAll,
+};
+
+export default StorageSystem;
