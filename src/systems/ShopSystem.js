@@ -37,6 +37,7 @@ import { VehicleSystem } from './VehicleSystem.js';
 import { ITEM_TO_VEHICLE } from '../data/vehicles.js';
 import { weekKey } from './CalendarSystem.js';
 import { addGold, getGold } from './GoldSystem.js';
+import { getItemValue } from './ValueSystem.js';
 import {
   getTile,
   contentEntries,
@@ -386,7 +387,7 @@ export function sell(gs, itemId, opts = {}) {
   const removed = InventorySystem.removeItem(gs, itemId, qty, opts.value !== undefined ? { value: opts.value } : {});
   if (removed < qty) return { ok: false, reason: 'noItem' };
 
-  const value = opts.value ?? ITEMS[itemId]?.value ?? 0;
+  const value = getItemValue(gs, itemId, { baseValue: opts.value });
   const total = value * qty;
   addGold(gs, total, 'shop:sell');
   EventBus.emit(GE.TOAST_SHOW, {

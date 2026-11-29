@@ -10,6 +10,7 @@ import { CombatSystem } from './CombatSystem.js';
 import { SkillSystem } from './SkillSystem.js';
 import { LinkSkillSystem } from './LinkSkillSystem.js';
 import { PendingDeathQueue } from './PendingDeathQueue.js';
+import * as ShieldSystem from './ShieldSystem.js';
 
 /** 心力交瘁 debuff id */
 export const BUFF_EXHAUSTED = 'exhausted';
@@ -71,6 +72,12 @@ export function advanceTurn(gs, cost = 1) {
     }
   }
   burnDeaths.flush();
+
+  // 护盾持续 1 回合：回合推进时统一到期（真实伤害不会生成护盾层）
+  ShieldSystem.tickShields(gs.player, 1);
+  for (const c of gs.creatures) {
+    if (c && c.hp > 0) ShieldSystem.tickShields(c, 1);
+  }
 
   // Phase 3：技能 cooldown 递减
   SkillSystem.advanceSkillCooldowns(gs);

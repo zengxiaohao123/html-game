@@ -348,8 +348,14 @@ export function onHPDeath(gs, opts = {}) {
     return false;
   }
 
-  // 触发
-  gs.player.hp = Math.floor(gs.player.maxHp * hpRegen);
+  // 触发：回复生命值统一走治疗管线（满血溢出也视为受到治疗）
+  const targetHp = Math.floor(gs.player.maxHp * hpRegen);
+  const healDelta = targetHp - gs.player.hp;
+  if (healDelta > 0) {
+    HealSystem.healPlayer(gs, healDelta, { source: 'talent_reborn' });
+  } else {
+    gs.player.hp = targetHp;
+  }
   const newAtk = Math.floor(gs.player.atk * (1 + atkBonus));
   const rebornBonus = newAtk - gs.player.atk;
   gs.player.atk = newAtk;

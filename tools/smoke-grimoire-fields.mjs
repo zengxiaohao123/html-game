@@ -206,7 +206,7 @@ head('3. 春光好：草元素伤害 +（2% × 水稻田块数量）');
 
   probe.inventory = { items: gs.inventory.items, outbox: [] };
   const real = calculateDamage({ atk: 100, defender, element: 'grass', player: probe.player, gs: probe, realDamage: true });
-  check(Math.abs(real.rawDamage - 100) < 1e-6, '真实伤害不吃加成', real.rawDamage);
+  check(Math.abs(real.rawDamage - 100 * critMul(real)) < 1e-6, '真实伤害不吃元素加成（含暴击还原）', [real.rawDamage, real.isCrit]);
 }
 
 // ════════════════════════════════════════════════════════════

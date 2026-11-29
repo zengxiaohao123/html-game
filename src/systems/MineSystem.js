@@ -150,22 +150,10 @@ export function explodeMine(gs, mine) {
   const deaths = new PendingDeathQueue(gs);
   let maxApplied = 0;
   for (const c of affected) {
-    const immune = CombatSystem.elementImmuneCheck(c, 'fire');
-    // 易伤是受击方属性：地雷伤害同样生效；同名取最高，最后统一 floor
-    const damage = Math.floor(baseDamage * CombatSystem.vulnerableMultiplier(c));
-    if (!immune && damage > 0) {
-      const before = c.hp;
-      c.hp = Math.max(0, c.hp - damage);
-      if (before - c.hp > maxApplied) maxApplied = before - c.hp;
-      EventBus.emit(GE.DAMAGE_DEALT, {
-        targetRef: { type: 'creature', creatureId: c.id },
-        damage: before - c.hp,
-        element: 'fire',
-        isReal: false,
-      });
-    } else if (immune) {
-      EventBus.emit(GE.TOAST_SHOW, { text: `🔥 ${c.name || c.kind} 免疫火元素伤害`, duration: 1500 });
-    }
+    // 统一伤害管线：抗性 / 伤害加成 / 最终加成 / 易伤 / 减伤 / 护盾
+    // （地雷无角色归属 → 不参与暴击 / 闪避 / 天赋，固定数值口径不变）
+    const res = CombatSystem.applyElementalDamageToCreature(gs, c, baseDamage, 'fire', { source: 'mine' });
+    if (!res?.immune && res?.hpDamage > maxApplied) maxApplied = res.hpDamage;
 
     // 晕眩与伤害独立：即使免疫火伤也会被震晕
     CombatSystem.applyBuff({

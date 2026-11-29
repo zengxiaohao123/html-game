@@ -14,17 +14,20 @@
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
 import { devLog } from '../core/Logger.js';
-import { getBuff } from '../data/buffs.js';
+import { getBuff, isBuffExpired } from '../data/buffs.js';
 import { TalentSystem } from './TalentSystem.js';
 import { FieldEffects } from './FieldEffects.js';
 import { addGold, getGold } from './GoldSystem.js';
+import * as DamagePipeline from './DamagePipeline.js';
+import * as ShieldSystem from './ShieldSystem.js';
 
 // 注：CombatSystem 不直接 import LinkSkillSystem（循环依赖），
 // 而是 emit GE.ELEMENT_DAMAGE_APPLIED 事件，由 LinkSkillSystem 在 main.js 里订阅
 
-// ── 暴击基础概率（默认 5%，文档未特别指定天赋外的暴击率，给个小值） ──
-const BASE_CRIT_RATE = 0.05;
-const CRIT_MULTIPLIER = 1.5; // 暴击伤害 ×1.5
+// ── 暴击（沿用现有实现：5% 基础概率 ×1.5；不新增暴击率数值） ──
+const BASE_CRIT_RATE = DamagePipeline.BASE_CRIT_RATE;
+const CRIT_MULTIPLIER = DamagePipeline.CRIT_MULTIPLIER;
+const INFINITE_DURATION = DamagePipeline.INFINITE_DURATION; // 暴击伤害 ×1.5
 
 /**
  * 判定元素免疫
@@ -41,15 +44,26 @@ export function elementImmuneCheck(target, element) {
  * 角色技能、地块投掷（卷心菜）、场上实体（土豆地雷）统一走这里。
  * §15 同名效果取最高，不叠加；返回 1 + max(strength)，由调用方在最后统一 floor。
  */
-export function vulnerableMultiplier(target) {
+export function vulnerableMultiplier(target, extraBuffs = []) {
   let strength = 0;
-  for (const b of (target?.activeBuffs || [])) {
-    if (!b || b.id !== 'vulnerable') continue;
-    const def = getBuff('vulnerable');
-    const s = b.params?.strength ?? def?.strength ?? 0.30;
-    if (typeof s === 'number' && s > strength) strength = s;
+  const lists = [target?.activeBuffs, extraBuffs];
+  for (const list of lists) {
+    for (const b of (Array.isArray(list) ? list : [])) {
+      if (!b || b.id !== 'vulnerable') continue;
+      const def = getBuff('vulnerable');
+      const s = b.params?.strength ?? def?.strength ?? 0.30;
+      if (typeof s === 'number' && s > strength) strength = s;
+    }
   }
   return 1 + Math.max(0, strength);
+}
+
+/** 取单位实际挂 buff 的数组：玩家 buff 存在 gs.activeBuffs，其余单位存在自身 activeBuffs */
+export function buffListFor(gs, unit) {
+  if (!unit || typeof unit !== 'object') return [];
+  if (Array.isArray(unit.activeBuffs)) return unit.activeBuffs;
+  if (gs && unit === gs.player && Array.isArray(gs.activeBuffs)) return gs.activeBuffs;
+  return [];
 }
 
 /**
@@ -154,7 +168,7 @@ export function calculateDamage(opts) {
   // ── 3. 虚弱（攻击者侧）── §15：同名效果取最高，不叠乘
   // 虚弱属于「造成伤害」的一方：谁出手就读谁身上的 weakened（我方角色或生物攻击者）
   const attackerUnit = attacker || player;
-  const attackerBuffs = (attackerUnit && Array.isArray(attackerUnit.activeBuffs)) ? attackerUnit.activeBuffs : [];
+  const attackerBuffs = buffListFor(gs, attackerUnit);
   let weakenedStrength = 0;
   for (const b of attackerBuffs) {
     if (b.id !== 'weakened') continue;
@@ -164,10 +178,20 @@ export function calculateDamage(opts) {
   }
   if (weakenedStrength > 0) rawDamage *= (1 - weakenedStrength);
 
-  // ── 4. 暴击判定（realDamage 不走暴击） ──
+  // ── 4. 暴击判定（普通伤害与真实伤害都吃暴击；沿用现有 5% 基础概率） ──
   let isCrit = false;
-  if (!realDamage) {
-    let critRate = BASE_CRIT_RATE + talentCritRateBonus;
+  let critRateBonus = talentCritRateBonus;
+  if (gs && realDamage) {
+    // 真实伤害不走天赋伤害加成，但暴击率/暴击触发仍按现有天赋口径读取
+    const critOpts = TalentSystem.onDamageDeal(gs, {
+      attackerRoleId,
+      element: dmgElement,
+      defender,
+    });
+    critRateBonus = critOpts.critRateBonusForAttacker || 0;
+  }
+  {
+    let critRate = BASE_CRIT_RATE + critRateBonus;
 
     // 屏息瞄准（SKL-A-010）：陆悠悠下一次攻击暴击率 +100%（一次性消费）
     if (gs && attackerRoleId === 'luyouyou' && gs.team?.luyouyouNextCritBonus) {
@@ -189,8 +213,8 @@ export function calculateDamage(opts) {
       isCrit = true;
       rawDamage *= CRIT_MULTIPLIER;
       devLog.info('[CombatSystem] CRIT! rate=', (critRate * 100).toFixed(1) + '%');
-      // 风息：暴击时本次技能伤害类型改为风元素
-      if (talentCritElementOverride) {
+      // 风息：暴击时本次技能伤害类型改为风元素（真实伤害保持真实伤害，不改属性）
+      if (talentCritElementOverride && !realDamage) {
         dmgElement = talentCritElementOverride;
         devLog.info('[CombatSystem] 风息暴击 → 伤害类型改为', dmgElement);
       }
@@ -201,11 +225,35 @@ export function calculateDamage(opts) {
     }
   }
 
-  // ── 5. 真实伤害不受后续修正 ──
+  // ── 4.5 统一乘区：元素加成 / 抗性 / 护盾 / 伤害加成 / 最终伤害加成 / 易伤 / 减伤 ──
+  const defenderBuffs = buffListFor(gs, defender);
+  const rawFinal = DamagePipeline.resolveDamage({
+    amount: rawDamage,
+    element: dmgElement,
+    realDamage,
+    attacker: attackerUnit,
+    defender,
+    attackerBuffs,
+    defenderBuffs,
+    critMultiplier: 1, // rawDamage 已含暴击倍率
+    vulnerableMultiplier: vulnerableMultiplier(defender, defenderBuffs),
+  });
+  let finalDamage = rawFinal.finalDamage;
+
+  // ── 5. 真实伤害：无视抗性 / 减伤 / 闪避 / 护盾，但吃伤害加成、真实伤害加成、最终加成、易伤、暴击 ──
   if (realDamage) {
-    rawDamage = Math.max(0, Math.floor(rawDamage));
-    applyDamage(defender, rawDamage, { isReal: true, element: dmgElement });
-    return { rawDamage, finalDamage: rawDamage, dodged: false, immune: false, isCrit: false, finalElement: dmgElement };
+    const applied = applyDamage(defender, finalDamage, { isReal: true, element: dmgElement });
+    return {
+      rawDamage,
+      finalDamage,
+      dodged: false,
+      immune: false,
+      isCrit,
+      finalElement: dmgElement,
+      absorbed: applied.absorbed,
+      hpDamage: applied.hpDamage,
+      damaged: applied.damaged,
+    };
   }
 
   // ── 6. 闪避（多个来源乘算） ──
@@ -217,13 +265,11 @@ export function calculateDamage(opts) {
     totalDodgeRate *= (1 - defender.dodgeRate);
     hasDodgeSource = true;
   }
-  // 来源 B：defender.activeBuffs 里 dodge_ 前缀
-  if (defender && Array.isArray(defender.activeBuffs)) {
-    for (const b of defender.activeBuffs) {
-      if (b.id && b.id.startsWith('dodge_')) {
-        const s = b.params?.strength ?? 0;
-        if (s > 0) { totalDodgeRate *= (1 - s); hasDodgeSource = true; }
-      }
+  // 来源 B：defender 身上的 dodge_ 前缀 buff（玩家 buff 在 gs.activeBuffs）
+  for (const b of defenderBuffs) {
+    if (b.id && b.id.startsWith('dodge_')) {
+      const s = b.params?.strength ?? 0;
+      if (s > 0) { totalDodgeRate *= (1 - s); hasDodgeSource = true; }
     }
   }
   // 来源 C：opts.talentDodgeRates[]（预留）
@@ -241,13 +287,9 @@ export function calculateDamage(opts) {
       EventBus.emit(GE.TOAST_SHOW, { text: `💨 ${defender.name || defender.kind || '单位'} 闪避了攻击！`, duration: 1200 });
       // 蹁跹：闪避时主角 +12HP
       if (gs) TalentSystem.onDodge(gs);
-      return { rawDamage, finalDamage: 0, dodged: true, immune: false, isCrit, finalElement: dmgElement };
+      return { rawDamage, finalDamage: 0, dodged: true, immune: false, isCrit, finalElement: dmgElement, absorbed: 0, hpDamage: 0, damaged: false };
     }
   }
-
-  // ── 7. 防御方易伤 ── §15：同名效果取最高，不叠加（与地块/地雷伤害共用 vulnerableMultiplier）
-  let finalDamage = Math.floor(rawDamage * vulnerableMultiplier(defender));
-  finalDamage = Math.max(0, finalDamage);
 
   // ── 7.5 涅槃 death immunity ──
   // 仅当受击者就是玩家本人时判定：玩家攻击生物时 player 是攻击方，
@@ -271,12 +313,12 @@ export function calculateDamage(opts) {
       EventBus.emit(GE.DAMAGE_DEALT, {
         targetRef: { type: 'player' }, damage: 0, element: dmgElement, isReal: false, rebornTriggered: true,
       });
-      return { rawDamage, finalDamage: 0, dodged: false, immune: false, isCrit, finalElement: dmgElement };
+      return { rawDamage, finalDamage: 0, dodged: false, immune: false, isCrit, finalElement: dmgElement, absorbed: 0, hpDamage: 0, damaged: false };
     }
   }
 
-  // ── 8. 应用伤害 ──
-  applyDamage(defender, finalDamage, { isReal: false, element: dmgElement });
+  // ── 8. 应用伤害（先扣护盾，再落血） ──
+  const applied = applyDamage(defender, finalDamage, { isReal: false, element: dmgElement });
 
   // ── 9. 天赋 recordElementDamage ──
   if (gs && dmgElement && dmgElement !== 'physical') {
@@ -295,7 +337,17 @@ export function calculateDamage(opts) {
     applyDeathPenalty(gs, player);
   }
 
-  return { rawDamage, finalDamage, dodged: false, immune: false, isCrit, finalElement: dmgElement };
+  return {
+    rawDamage,
+    finalDamage,
+    dodged: false,
+    immune: false,
+    isCrit,
+    finalElement: dmgElement,
+    absorbed: applied.absorbed,
+    hpDamage: applied.hpDamage,
+    damaged: applied.damaged,
+  };
 }
 
 /**
@@ -354,24 +406,47 @@ export function applyTrueDamageToPlayer(gs, player, amount, extra = {}) {
   }
 }
 
-function applyDamage(defender, finalDamage, opts) {
-  if (!defender || finalDamage <= 0) {
-    EventBus.emit(GE.DAMAGE_DEALT, { target: defender, damage: finalDamage, ...opts });
-    return;
+function applyDamage(defender, finalDamage, opts = {}) {
+  if (!defender) return { absorbed: 0, hpDamage: 0, damaged: false };
+
+  // 伤害乘区结算完毕 → 先扣护盾（真实伤害 / 流失生命值无视护盾且不消耗）
+  const shield = (opts.isReal || opts.bypassShield)
+    ? { absorbed: 0, hpDamage: Math.max(0, finalDamage), fullyAbsorbed: false }
+    : ShieldSystem.absorbDamage(defender, finalDamage, { isReal: !!opts.isReal });
+  ShieldSystem.syncShieldField(defender);
+
+  if (shield.absorbed > 0) {
+    EventBus.emit(GE.SHIELD_ABSORB, {
+      target: defender,
+      absorbed: shield.absorbed,
+      element: opts.element,
+      remainingShield: ShieldSystem.getShieldTotal(defender),
+    });
+    devLog.info('[CombatSystem] shield absorbed', shield.absorbed, '→ hp damage', shield.hpDamage);
   }
-  defender.hp -= finalDamage;
+
+  const hpDamage = shield.hpDamage;
+  if (hpDamage <= 0) {
+    // 完全被护盾挡下：只视为「受到攻击」，不视为「受到伤害」
+    EventBus.emit(GE.ATTACK_HIT, { target: defender, element: opts.element, absorbed: shield.absorbed });
+    return { absorbed: shield.absorbed, hpDamage: 0, damaged: false };
+  }
+
+  defender.hp -= hpDamage;
   if (defender.hp < 0) defender.hp = 0;
 
   EventBus.emit(GE.DAMAGE_DEALT, {
     targetRef: defender.id ? { type: 'creature', creatureId: defender.id } : { type: 'player' },
-    damage: finalDamage,
+    damage: hpDamage,
+    absorbed: shield.absorbed,
     element: opts.element,
     isReal: !!opts.isReal,
   });
 
   if (defender.kind) {
-    devLog.info('[CombatSystem] creature', defender.kind, 'hp -', finalDamage, '→', defender.hp, '/', defender.maxHp);
+    devLog.info('[CombatSystem] creature', defender.kind, 'hp -', hpDamage, '→', defender.hp, '/', defender.maxHp);
   }
+  return { absorbed: shield.absorbed, hpDamage, damaged: true };
 }
 
 /**
@@ -410,40 +485,81 @@ export function applyElementalDamageToCreature(gs, target, amount, element = 'ph
   // 魔导书【春光好】：我方单位造成的草元素伤害 +（2% × 水稻田块数量）
   if (element === 'grass') dmg = Math.floor(dmg * FieldEffects.grassElementMultiplier(gs));
 
-  // 受击方【易伤】：地块伤害同样生效；同名取最高，最后统一 floor
-  dmg = Math.floor(dmg * vulnerableMultiplier(target));
+  // 统一乘区：抗性 / 伤害加成 / 最终伤害加成 / 易伤 / 减伤（设施伤害没有角色归属，不读攻击方加成 / 暴击 / 闪避）
+  const defenderBuffs = buffListFor(gs, target);
+  const resolved = DamagePipeline.resolveDamage({
+    amount: dmg,
+    element,
+    realDamage: !!extra.realDamage,
+    defender: target,
+    defenderBuffs,
+    vulnerableMultiplier: vulnerableMultiplier(target, defenderBuffs),
+  });
 
-  applyDamage(target, dmg, { element, isReal: false, ...extra });
-  return { finalDamage: dmg, finalElement: element, immune: false };
+  const applied = applyDamage(target, resolved.finalDamage, { element, isReal: !!extra.realDamage, ...extra });
+  return {
+    finalDamage: resolved.finalDamage,
+    finalElement: element,
+    immune: false,
+    absorbed: applied.absorbed,
+    hpDamage: applied.hpDamage,
+    damaged: applied.damaged,
+  };
 }
 
-export function applyBuff({ buffId, target, duration, params = {}, creatureId, player }) {
+/**
+ * 应用 / 刷新 buff。
+ * @param {object} opts
+ * @param {string} opts.buffId
+ * @param {object} opts.target 单位（生物实例，或 gs.player）
+ * @param {object} [opts.gs] 目标为玩家时必须传，用于定位 gs.activeBuffs
+ * @param {number} [opts.duration] 回合数（remainingTurns）
+ * @param {number} [opts.days]     天数（remainingDays）
+ * @param {number} [opts.seconds]  实时秒数（remainingSeconds）
+ * @param {object} [opts.params]
+ * @param {string} [opts.auraId] 结界来源标记；离开结界时按该标记统一移除
+ */
+export function applyBuff({ buffId, target, gs, duration, days, seconds, params = {}, creatureId, player, auraId }) {
   const def = getBuff(buffId);
   if (!def) {
     devLog.warn('[CombatSystem.applyBuff] unknown buff id:', buffId);
     return null;
   }
-  // C-8（设计文档 line 307）：状态持续时间上限 99（新建与合并刷新共用）
-  const actualDur = Math.min(99, duration != null ? duration : def.duration);
 
-  let targetBuffs;
+  let targetBuffs = null;
   if (target && typeof target === 'object' && Array.isArray(target.activeBuffs)) {
     targetBuffs = target.activeBuffs;
+  } else if (gs && target && target === gs.player) {
+    if (!Array.isArray(gs.activeBuffs)) gs.activeBuffs = [];
+    targetBuffs = gs.activeBuffs;
   } else if (player) {
     devLog.warn('[CombatSystem.applyBuff] player target 请传 gs 或 creature；当前调用路径跳过');
     return null;
   }
   if (!targetBuffs) return null;
 
+  // 三时间轴各自独立；缺省时回落到 buff 定义的 duration
+  const provided = {};
+  if (duration != null) provided.remainingTurns = Math.min(INFINITE_DURATION, duration);
+  if (days != null) provided.remainingDays = Math.min(INFINITE_DURATION, days);
+  if (seconds != null) provided.remainingSeconds = Math.min(INFINITE_DURATION, seconds);
+  if (Object.keys(provided).length === 0) {
+    if (def.duration != null) provided.remainingTurns = Math.min(INFINITE_DURATION, def.duration);
+    else provided.remainingTurns = 1;
+  }
+
   const existing = targetBuffs.find(b => b.id === buffId);
   if (existing) {
-    existing.remainingTurns = Math.max(existing.remainingTurns || 0, actualDur);
+    // 同名效果：强度取最高；各时间轴独立取较长者（同方式同时长可简化为刷新）
+    for (const [key, value] of Object.entries(provided)) {
+      existing[key] = Math.max(existing[key] || 0, value);
+    }
     const oldStrength = existing.params?.strength;
     existing.params = { ...(existing.params || {}), ...params };
-    // §15：同名效果取最高值 —— 易伤/虚弱等强度类 buff 不被更低的强度覆盖
     if (typeof oldStrength === 'number' && typeof params?.strength === 'number') {
       existing.params.strength = Math.max(oldStrength, params.strength);
     }
+    if (auraId && !existing.auraId) existing.auraId = auraId;
     EventBus.emit(GE.BUFF_APPLIED, { buffId, target, refreshed: true });
     devLog.info('[CombatSystem.applyBuff] buff refreshed', buffId);
     return existing;
@@ -452,12 +568,13 @@ export function applyBuff({ buffId, target, duration, params = {}, creatureId, p
   const instance = {
     id: buffId,
     creatureId: creatureId || (target && target.id) || undefined,
-    remainingTurns: actualDur,
     params,
+    ...provided,
   };
+  if (auraId) instance.auraId = auraId;
   targetBuffs.push(instance);
-  EventBus.emit(GE.BUFF_APPLIED, { buffId, target, refreshed: false, duration: actualDur, params });
-  devLog.info('[CombatSystem.applyBuff] applied', buffId, 'duration=', actualDur);
+  EventBus.emit(GE.BUFF_APPLIED, { buffId, target, refreshed: false, duration: provided.remainingTurns, params });
+  devLog.info('[CombatSystem.applyBuff] applied', buffId, 'timelines=', Object.keys(provided).join(','));
   return instance;
 }
 
@@ -470,12 +587,38 @@ export function removeBuff(target, buffId) {
   }
 }
 
-export function tickBuffsOnTarget(target) {
+/**
+ * 按指定时间轴推进 buff；到期后整体移除（所有存在的时间轴都归零才移除）。
+ * @param {Array} list buff 实例数组
+ * @param {'remainingTurns'|'remainingDays'|'remainingSeconds'} timeline
+ * @param {number} amount
+ * @param {object} [owner] 归属单位（用于移除事件）
+ */
+export function tickBuffTimeline(list, timeline, amount = 1, owner = null) {
+  if (!Array.isArray(list)) return [];
+  const removed = [];
+  for (const b of [...list]) {
+    if (!b || typeof b[timeline] !== 'number') continue;
+    // 99 等同于无限，不参与倒计时
+    if (b[timeline] >= INFINITE_DURATION) continue;
+    b[timeline] -= amount;
+    if (isBuffExpired(b)) {
+      const idx = list.indexOf(b);
+      if (idx >= 0) list.splice(idx, 1);
+      removed.push(b);
+      EventBus.emit(GE.BUFF_REMOVED, { buffId: b.id, target: owner, expired: true });
+    }
+  }
+  return removed;
+}
+
+export function tickBuffsOnTarget(target, opts = {}) {
   if (!target || !Array.isArray(target.activeBuffs)) return [];
+  const timeline = opts.timeline || 'remainingTurns';
   const removed = [];
   const burnDef = getBuff('burn');
   for (const b of [...target.activeBuffs]) {
-    if (b.id === 'burn' && burnDef) {
+    if (timeline === 'remainingTurns' && b.id === 'burn' && burnDef) {
       const loss = Math.max(1, Math.floor((target.maxHp || target.hp) * 0.03));
       target.hp -= loss;
       if (target.hp < 0) target.hp = 0;
@@ -485,12 +628,31 @@ export function tickBuffsOnTarget(target) {
       });
       devLog.info('[CombatSystem.tickBuffs] burn drain', target.kind || target.name, '-', loss, 'hp→', target.hp);
     }
+  }
+  removed.push(...tickBuffTimeline(target.activeBuffs, timeline, 1, target));
+  return removed;
+}
 
-    if (b.remainingTurns !== undefined) b.remainingTurns -= 1;
-    if ((b.remainingTurns ?? 1) <= 0) {
-      removeBuff(target, b.id);
-      removed.push(b);
-    }
+/** 每日推进：只动 remainingDays，不碰回合/实时时间轴 */
+export function tickBuffsByDays(list, owner = null) {
+  return tickBuffTimeline(list, 'remainingDays', 1, owner);
+}
+
+/** 实时推进：只动 remainingSeconds */
+export function tickBuffsBySeconds(list, seconds, owner = null) {
+  return tickBuffTimeline(list, 'remainingSeconds', seconds, owner);
+}
+
+/** 移除某结界来源留下的全部 buff（离开结界 / 结界消失） */
+export function removeAuraBuffs(list, auraId) {
+  if (!Array.isArray(list) || !auraId) return [];
+  const removed = [];
+  for (const b of [...list]) {
+    if (!b || b.auraId !== auraId) continue;
+    const idx = list.indexOf(b);
+    if (idx >= 0) list.splice(idx, 1);
+    removed.push(b);
+    EventBus.emit(GE.BUFF_REMOVED, { buffId: b.id, auraId, expired: false });
   }
   return removed;
 }
@@ -498,6 +660,7 @@ export function tickBuffsOnTarget(target) {
 export const CombatSystem = {
   elementImmuneCheck,
   vulnerableMultiplier,
+  buffListFor,
   calculateDamage,
   applyDeathPenalty,
   applyTrueDamageToPlayer,
@@ -505,4 +668,8 @@ export const CombatSystem = {
   applyBuff,
   removeBuff,
   tickBuffsOnTarget,
+  tickBuffTimeline,
+  tickBuffsByDays,
+  tickBuffsBySeconds,
+  removeAuraBuffs,
 };

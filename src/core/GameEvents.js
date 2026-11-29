@@ -57,6 +57,8 @@ export const GE = {
   DAMAGE_DEALT: 'damage:dealt',
   DAMAGE_TAKEN: 'damage:taken',
   DAMAGE_DODGED: 'damage:dodged',            // Phase 4：闪避成功
+  SHIELD_ABSORB: 'damage:shieldAbsorb',      // 护盾吸收伤害（部分或全部）
+  ATTACK_HIT: 'damage:attackHit',            // 命中但未造成伤害（例如护盾完全挡下）
   ELEMENT_IMMUNE_HIT: 'element:immuneHit',   // Phase 3：元素免疫命中
   ELEMENT_DAMAGE_APPLIED: 'element:damageApplied', // Agent 3：元素伤害应用后（LinkSkill 解耦）
   LINK_SKILL_READY: 'linkskill:ready',

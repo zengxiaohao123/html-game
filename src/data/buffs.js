@@ -123,3 +123,33 @@ export const ALL_BUFF_IDS = Object.keys(BUFFS);
 export function getBuff(id) {
   return BUFFS[id] || null;
 }
+
+// ── 三时间轴（回合 / 天 / 实时秒）──────────────────────────────
+// 一个 buff 实例可同时拥有多条时间轴，各自独立倒计时；
+// 只有「所有存在的时间轴都归零」时才整体移除。
+export const BUFF_TIMELINES = ['remainingTurns', 'remainingDays', 'remainingSeconds'];
+
+/** 该实例实际拥有的时间轴 */
+export function buffTimelineKeys(buff) {
+  if (!buff) return [];
+  return BUFF_TIMELINES.filter((k) => typeof buff[k] === 'number');
+}
+
+/** 是否整体到期（无任何时间轴的 buff 视为永久，不在声明式倒计时中到期） */
+export function isBuffExpired(buff) {
+  const keys = buffTimelineKeys(buff);
+  if (keys.length === 0) return false;
+  return keys.every((k) => buff[k] <= 0);
+}
+
+/** 同名效果取最高：返回该实例数组中某 buff 的强度最大值 */
+export function maxStrengthOf(list, buffId) {
+  let strength = 0;
+  for (const b of (Array.isArray(list) ? list : [])) {
+    if (!b || b.id !== buffId) continue;
+    const def = getBuff(buffId);
+    const s = b.params?.strength ?? def?.strength ?? 0;
+    if (typeof s === 'number' && s > strength) strength = s;
+  }
+  return strength;
+}

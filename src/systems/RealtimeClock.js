@@ -19,6 +19,7 @@ import { snapshotGeometry } from '../core/Geometry.js';
 import { devLog } from '../core/Logger.js';
 import { LinkSkillSystem } from './LinkSkillSystem.js';
 import { CreatureSystem } from './CreatureSystem.js';
+import { CombatSystem } from './CombatSystem.js';
 
 /** 逻辑步长（设计文档 §18.3 固定 200ms） */
 export const LOGIC_STEP_MS = 200;
@@ -115,6 +116,12 @@ export class RealtimeClock {
   /** 固定 200ms 逻辑步：顺序按设计文档 §18.3 */
   _logicStep(gs) {
     if (!gs) return;
+    // ③ 实时时间轴 buff（remainingSeconds）：只推进这一条时间轴
+    const stepSec = LOGIC_STEP_MS / 1000;
+    CombatSystem.tickBuffsBySeconds(gs.activeBuffs, stepSec, gs.player);
+    for (const c of gs.creatures || []) {
+      if (c && Array.isArray(c.activeBuffs)) CombatSystem.tickBuffsBySeconds(c.activeBuffs, stepSec, c);
+    }
     // ① 连携窗口过期（8 秒窗口语义在 LinkSkillSystem 内用 Date.now 判定，不变）
     LinkSkillSystem.pruneExpired(gs);
     // ② 条件扫描入队（原 GameDirector 1000ms 轮询合并到这里）

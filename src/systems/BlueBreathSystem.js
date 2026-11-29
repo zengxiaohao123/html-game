@@ -29,6 +29,7 @@ import { Random } from '../core/Random.js';
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
 import { isSuppressed } from './SuppressSystem.js';
+import { AuraSystem } from './AuraSystem.js';
 
 export const BLUE_FIELD_ID = 'facility_blue_star_fruit';
 export const BLUE_MAX = 7;
@@ -72,11 +73,8 @@ export function blueBreathMaxRadiusAt(gs, ref) {
   if (!p) return 0;
   let best = 0;
   for (const src of blueBreathSources(gs)) {
-    // 源中心到地块矩形 [x, x+1] × [y, y+1] 的最近距离
-    const dx = Math.max(p.x - src.x, src.x - (p.x + 1), 0);
-    const dy = Math.max(p.y - src.y, src.y - (p.y + 1), 0);
-    const d = Math.hypot(dx, dy);
-    if (d <= src.radius + 1e-9 && src.radius > best) best = src.radius;
+    // 地块按四周边缘接触判定（统一走 AuraSystem 的公共几何）
+    if (AuraSystem.distanceToTile(gs, ref, src) <= src.radius + 1e-9 && src.radius > best) best = src.radius;
   }
   return best;
 }
@@ -88,12 +86,8 @@ export function isInBlueBreath(gs, ref) {
 
 /** 地块中心点是否被蓝息覆盖：角色 / NPC 的判定口径（范围需覆盖该格中心点） */
 export function isTileCenterInBlueBreath(gs, ref) {
-  const p = refXY(gs, ref);
-  if (!p) return false;
-  const cx = p.x + 0.5;
-  const cy = p.y + 0.5;
   for (const src of blueBreathSources(gs)) {
-    if (Math.hypot(cx - src.x, cy - src.y) <= src.radius + 1e-9) return true;
+    if (AuraSystem.tileCenterInAura(gs, ref, src)) return true;
   }
   return false;
 }
@@ -164,15 +158,10 @@ export function syncCreatureBlueAura(gs) {
   const sources = blueBreathSources(gs);
   for (const c of gs.creatures || []) {
     if (!c || c.hp <= 0) continue;
+    // 栅栏内生物按自身碰撞框接触判定（统一走 AuraSystem 的公共几何）
     let covered = false;
-    const cx = Number.isFinite(c.pos?.x) ? c.pos.x : c.x;
-    const cy = Number.isFinite(c.pos?.y) ? c.pos.y : c.y;
-    if (sources.length > 0 && Number.isFinite(cx) && Number.isFinite(cy)) {
-      const cRadius = Number.isFinite(c.radius) && c.radius > 0 ? c.radius : 0.15;
-      for (const src of sources) {
-        // 生物按自身碰撞框判定：源到生物中心的距离 ≤ 蓝息半径 + 生物半径 即有接触
-        if (Math.hypot(cx - src.x, cy - src.y) <= src.radius + cRadius + 1e-9) { covered = true; break; }
-      }
+    for (const src of sources) {
+      if (AuraSystem.creatureInAura(c, src)) { covered = true; break; }
     }
     const rec = c._blueAura || (c._blueAura = { active: false });
     if (covered) {

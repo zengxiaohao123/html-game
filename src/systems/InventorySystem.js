@@ -19,6 +19,7 @@ import { devLog } from '../core/Logger.js';
 import { ITEMS } from '../data/items.js';
 import { OUTBOX_SLOTS } from '../utils/constants.js';
 import { addGold } from './GoldSystem.js';
+import { getItemValue } from './ValueSystem.js';
 
 /** Outbox 格数 = 12；每格一个 itemId（不叠放，符合"最多 12 格"定义） */
 const OUTBOX_MAX = OUTBOX_SLOTS;
@@ -187,11 +188,12 @@ export function loadFromOutbox(gs) {
   let earnedGold = 0;
   const clearedItems = [];
   for (const entry of outbox) {
-    // value 来源：entry.value（郁金香动态 value）> ITEMS[].value
+    // value 来源：entry.value（郁金香动态 value）> ITEMS[].value；再叠加价值倍率（加算）
     const itemDef = ITEMS[entry.itemId];
-    const unitValue = (entry.value !== undefined && entry.value !== null)
+    const baseValue = (entry.value !== undefined && entry.value !== null)
       ? entry.value
       : (itemDef ? itemDef.value : 0);
+    const unitValue = getItemValue(gs, entry.itemId, { baseValue });
     earnedGold += unitValue * entry.qty;
     clearedItems.push({ itemId: entry.itemId, qty: entry.qty, unitValue });
   }
