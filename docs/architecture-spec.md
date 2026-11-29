@@ -1215,3 +1215,91 @@ minesNextId: 1,   // 地雷 id 自增序号（逻辑值，入日初基线）
 - 图标：`Assets.icons.facilities.facility_sunflower` → `assets/images/icons/facility_sunflower.png`（256×256 方形），背包 / 图鉴 / 快捷栏 / 信息区共用同一张图；未登记或图片加载失败时回退原 emoji `🌻`。
 - 回退：删除 `Assets.tileImages` 中对应条目即可恢复 emoji 渲染，其它田块与作物不受影响。
 - 验收：`tools/smoke-ui.mjs` §16.3d 断言位图元素、正式资源路径、emoji 回退，以及其他田块仍走原渲染。
+
+---
+
+## 十一、统一战斗 / 治疗管线、结界、价值倍率与储存系统（2026-11-29）
+
+### 11.1 DamagePipeline —— 伤害乘区唯一结算层
+
+| 项 | 实现 |
+|---|---|
+| 模块 | `src/systems/DamagePipeline.js`（纯计算，不落血、不发事件） |
+| 常规伤害顺序 | `攻击力 × 技能倍率 × (1+元素伤害加成) × (1−抗性/100) × (1+伤害加成) × Π(1+最终伤害加成) × 暴击 × (1+易伤) × (1−减伤)`，最后 `floor` |
+| 抗性 | `getResistance` 读取 `unit.resistances / elementResist / elementResistances`；原始值 −999~999，结算约束 0~90；0 抗时减抗无收益；修正先乘除、后加减 |
+| 最终伤害加成 | `getFinalDamageBonuses` 返回数组，每个来源独立乘区；`multiplyFinalBonuses` = Π(1+b) |
+| 真实伤害 | `resolveDamage({realDamage:true})` 跳过元素 / 抗性 / 减伤；保留伤害加成、真实伤害加成、最终加成、易伤；暴击由 `CombatSystem.calculateDamage` 判定后并入 `rawDamage` |
+| 治疗 | `resolveHeal` = `floor(基础量 × 治疗效率 × 受治疗效率)`；两个效率各自 0~999%，同名加算 |
+| 攻击力 | `resolveAttackPower`：有 `baseAtk` 时 `baseAtk × (1+tempAtkPct) + tempAtkFlat`，否则回落 `unit.atk` |
+| 验收 | `tools/smoke-combat-pipeline.mjs`（抗性 0/负/30/200、6 层最终加成、真实伤害吃暴击、减伤、易伤取最高、治疗双效率与溢出、三时间轴） |
+
+### 11.2 ShieldSystem —— 护盾 / 层叠护盾
+
+| 项 | 实现 |
+|---|---|
+| 模块 | `src/systems/ShieldSystem.js` |
+| 数据 | `unit.shields: [{ id, source, amount, remainingTurns }]`；`unit.shield` 为只读汇总；层叠护盾用 `unit.layeredShield`（次数） |
+| 吸收 | `absorbDamage(unit, damage, {isReal})` 先扣护盾；返回 `{ absorbed, hpDamage, fullyAbsorbed }`；真实伤害直接跳过且不消耗 |
+| 结算语义 | 完全吸收 → 只 emit `GE.ATTACK_HIT`，不 emit `GE.DAMAGE_DEALT`；部分吸收 → `GE.SHIELD_ABSORB` + `GE.DAMAGE_DEALT(hpDamage)` |
+| 到期 | `tickShields` 在 `TurnSystem` 每次回合推进时调用；护盾固定 1 回合 |
+| 层叠盾 | `addLayeredShield / consumeLayeredShield / clearLayeredShield`，与护盾完全独立 |
+
+### 11.3 HealSystem —— 治疗统一入口
+
+| 项 | 实现 |
+|---|---|
+| 模块 | `src/systems/HealSystem.js` |
+| 入口 | `healUnit(gs, unit, amount, opts)` / `healPlayer` / `healPlayerByPercent`；角色与生物共用 |
+| 效率 | 施治方 `healEfficiency` × 受治方 `healReceivedEfficiency`；从单位字段或 buff `params` 读取，默认 1 |
+| 溢出 | 满血仍 fire `onHeal`，payload 带 `{ amount: 实际, healed: 结算量, overheal }` |
+| 改造点 | 涅槃等原先直接写 `hp` 的路径改走 `healPlayer`；技能 / 天赋 / 事件回血统一走此入口 |
+
+### 11.4 buff 三时间轴
+
+| 项 | 实现 |
+|---|---|
+| 数据 | buff 实例可同时拥有 `remainingTurns / remainingDays / remainingSeconds`，独立倒计时 |
+| 到期 | `isBuffExpired`：所有存在的时间轴都 ≤0 才整体移除；99 视同无限、不递减 |
+| 同名 | 强度取最高；各时间轴取较长者（同方式同时长可简化为刷新）；不同名可叠加 |
+| 入口 | `applyBuff({ buffId, target, gs, duration, days, seconds, params, auraId })`；`tickBuffsOnTarget` / `tickBuffsByDays` / `tickBuffsBySeconds` |
+| 玩家 buff | 玩家 buff 存在 `gs.activeBuffs`；`buffListFor(gs, unit)` 统一取列表 |
+
+### 11.5 AuraSystem —— 结界公共函数
+
+| 项 | 实现 |
+|---|---|
+| 模块 | `src/systems/AuraSystem.js` |
+| 三套范围判定 | `tileInAura`（地块矩形边缘接触）、`creatureInAura`（生物碰撞框接触）、`tileCenterInAura` / `playerInAura`（格中心被覆盖） |
+| 施加 / 移除 | `syncAuraBuffs(gs, spec)` 范围内挂 buff（99 回合 + `auraId`），范围外立即移除；`pruneAuraBuffs` 清理来源已消失的残留 |
+| 迁移 | `BlueBreathSystem` 的三套几何已改为调用 `AuraSystem`，行为不变 |
+| 同名 | 同名结界可共存；同名 buff 由 `applyBuff` 去重，不重复施加 |
+
+### 11.6 ValueSystem —— 价值倍率
+
+| 项 | 实现 |
+|---|---|
+| 模块 | `src/systems/ValueSystem.js` |
+| 数据 | `gs.valueMultipliers: [{ id, mult, items?, match? }]` |
+| 公式 | `getItemValue = round(基础价值 × (1 + Σ倍率))`；倍率加算，实例价值优先作为基础值 |
+| 接入 | `ShopSystem.sell` 与 `InventorySystem.loadFromOutbox`（出货箱日初结算）统一调用 |
+| 价格 | 商店买入价仍走 `price`，与价值完全独立 |
+
+### 11.7 StorageSystem + StorageBoxUI —— 储存条目化与储存箱窗口
+
+| 项 | 实现 |
+|---|---|
+| 模块 | 数据层 `src/systems/StorageSystem.js`；窗口 `src/ui/StorageBoxUI.js` |
+| 元数据 | `STORAGE_META` 覆盖土豆、草莓、豌豆、啤酒花、蘑菇、蓝星果、鸡舍；含 `cap / viewRule / takeRule / entries / shared / effectOnTake` |
+| 条目 | `contentState.storage: [{ itemId, qty, value?, tags? }]`；旧字段（`strawberryStored` / `potatoStored` / `eggStored` / `henhouseFeed` 等）由 `getEntries` 合并读取、取走回写 |
+| 容量 | 理论 30×99；实际 `capacityOf`；鸡舍鸡蛋组共享 10、饲料不计入鸡蛋上限但占理论格数；薯道难公共池按土豆规则 |
+| 取走规则 | `canViewStorage`（进入时 = 站在该格、压制封禁）、`canTakeStorage`（草莓满仓前禁用全部取走） |
+| 窗口 | 3×10 格；左键 1 / 右键一半（ceil）/ Ctrl 全部 / 一键取走；多窗、拖拽、层级置顶、不穿透 |
+| 生命周期 | 换日 / 存档 / 读档 / 剧情事件关闭全部；回合推进刷新（离开「进入时」田块即关闭）；开窗不暂停实时 |
+| 信息区 | 删除储存滑动条与「取走 / 采摘」；统一「查看储存」，且不显示箱内数量；获得类 / 采摘类（郁金香、蒲公英、幽怜草）不设该入口 |
+| 验收 | `tools/smoke-storage-system.mjs`（查看规则、草莓满仓、条目化价值、鸡舍饲料、薯道难公共池、容量）；`tools/smoke-ui.mjs`（入口与旧按钮移除） |
+
+### 11.8 事件扩展
+
+* 新增 `GE.SHIELD_ABSORB = 'damage:shieldAbsorb'`：护盾吸收（部分或全部）。
+* 新增 `GE.ATTACK_HIT = 'damage:attackHit'`：命中但未造成伤害（护盾完全挡下）。
+* 原有 `GE.DAMAGE_DEALT` 的 `damage` 字段改为**实际落血伤害**，并附带 `absorbed`。
