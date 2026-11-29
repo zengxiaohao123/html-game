@@ -138,7 +138,7 @@ class StorageBoxWindow {
         position: 'fixed',
         left: `${150 + offset}px`,
         top: `${110 + offset}px`,
-        width: '470px',
+        width: '620px',
         background: '#faf6ec',
         border: '3px solid #3a3a3a',
         borderRadius: '12px',
@@ -161,15 +161,15 @@ class StorageBoxWindow {
     const header = createEl('div', {
       style: {
         display: 'flex', alignItems: 'center', gap: '8px',
-        height: '34px', boxSizing: 'border-box',
-        padding: '0 10px', cursor: 'move',
+        height: '38px', boxSizing: 'border-box',
+        padding: '0 12px', cursor: 'move',
         borderBottom: '2px solid #b8a888', background: '#efe4c8',
       },
       parent: this.root,
     });
     createEl('div', {
       style: {
-        flex: '1', minWidth: '0', fontSize: '15px', fontWeight: '700',
+        flex: '1', minWidth: '0', fontSize: '16px', fontWeight: '700',
         color: '#5a4a2a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
       },
       text: `📦 ${this.meta?.title || '储存'} · 储存箱`,
@@ -177,8 +177,8 @@ class StorageBoxWindow {
     });
     const closeBtn = createEl('div', {
       style: {
-        width: '22px', height: '22px', lineHeight: '20px', textAlign: 'center',
-        borderRadius: '50%', cursor: 'pointer', fontSize: '14px', color: '#a03030',
+        width: '24px', height: '24px', lineHeight: '22px', textAlign: 'center',
+        borderRadius: '50%', cursor: 'pointer', fontSize: '15px', color: '#a03030',
         border: '2px solid #b07070', background: '#fff0f0', boxSizing: 'border-box',
       },
       text: '✕',
@@ -207,15 +207,15 @@ class StorageBoxWindow {
 
     // 内容区：左侧 30 格（固定 10×3）+ 右侧一键取走
     const body = createEl('div', {
-      style: { display: 'flex', alignItems: 'stretch', gap: '8px', padding: '8px' },
+      style: { display: 'flex', alignItems: 'stretch', gap: '10px', padding: '12px' },
       parent: this.root,
     });
     this.grid = createEl('div', {
       style: {
         display: 'grid',
-        gridTemplateColumns: 'repeat(10, 30px)',
-        gridTemplateRows: 'repeat(3, 30px)',
-        gap: '3px',
+        gridTemplateColumns: 'repeat(10, 40px)',
+        gridTemplateRows: 'repeat(3, 40px)',
+        gap: '4px',
         background: '#d8c8a8',
         padding: '4px',
         borderRadius: '6px',
@@ -233,7 +233,7 @@ class StorageBoxWindow {
     this.takeAllBtn = createEl('button', {
       class: 'action-btn',
       style: {
-        flex: '1', width: '100%', fontSize: '14px', lineHeight: '1.3',
+        flex: '1', width: '100%', fontSize: '16px', lineHeight: '1.3',
         padding: '6px 4px', background: '#ffe8b0', cursor: 'pointer',
         whiteSpace: 'pre-line', boxSizing: 'border-box',
       },
@@ -286,8 +286,8 @@ class StorageBoxWindow {
       const slot = createEl('div', {
         style: {
           position: 'relative',
-          width: '30px',
-          height: '30px',
+          width: '40px',
+          height: '40px',
           background: slotData ? '#fffaf0' : '#e9dcc0',
           border: '1px solid #b8a888',
           borderRadius: '3px',
@@ -308,7 +308,7 @@ class StorageBoxWindow {
         slot.appendChild(iconEl('items', slotData.itemId, {
           def,
           fallback: def.emoji || '❓',
-          size: '18px',
+          size: '24px',
         }));
       } catch (err) {
         slot.textContent = def.emoji || '❓';
@@ -322,8 +322,8 @@ class StorageBoxWindow {
       });
       createEl('div', {
         style: {
-          position: 'absolute', left: '1px', top: '-1px', fontSize: '8px',
-          lineHeight: '10px', color: '#a06010', fontWeight: '700',
+          position: 'absolute', left: '2px', top: '-1px', fontSize: '10px',
+          lineHeight: '12px', color: '#a06010', fontWeight: '700',
           textShadow: '0 0 2px #fff', pointerEvents: 'none',
         },
         text: String(unitPrice),
@@ -332,8 +332,8 @@ class StorageBoxWindow {
       // 右下角：数量
       createEl('div', {
         style: {
-          position: 'absolute', right: '1px', bottom: '-1px', fontSize: '8px',
-          lineHeight: '10px', color: '#3a2e20', fontWeight: '700',
+          position: 'absolute', right: '2px', bottom: '-1px', fontSize: '10px',
+          lineHeight: '12px', color: '#3a2e20', fontWeight: '700',
           textShadow: '0 0 2px #fff', pointerEvents: 'none',
         },
         text: String(slotData.qty),

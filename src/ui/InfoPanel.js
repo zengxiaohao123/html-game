@@ -571,9 +571,9 @@ export class InfoPanel {
       // 取走型特性同受【压制】约束：被压制时，即使满足原本条件也不能取走
       const suppressedNow = ref !== undefined && ref !== null && isSuppressed(gs, ref);
       // L-04：功能选项区仅在「身处该格」或「该设施存在随时可用的选项」时渲染。
-      //   鸡舍/史莱姆屋（随时开关门）属于后者；储存类田块统一要求身处该格。
+      //   郁金香为随时可采摘/查看；鸡舍/史莱姆屋随时开关门；其余储存类要求身处该格。
       const REMOTE_OPTION_FACILITIES = new Set([
-        'facility_henhouse', 'facility_slimehouse',
+        'facility_tulip', 'facility_henhouse', 'facility_slimehouse',
       ]);
       const showSection = onTile || REMOTE_OPTION_FACILITIES.has(contentId);
 

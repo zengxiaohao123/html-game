@@ -134,12 +134,17 @@ console.log('\n═══ 7. 郁金香 / 蒲公英 / 幽怜草 / 南瓜已并入�
 {
   const gs = fresh();
   setTile(gs, 0, 'facility_tulip', { tulipValue: 10, tulipStacks: 0 });
+  gs.player.x = 7;
+  gs.player.loc = { kind: 'outer', idx: 7 };
+  check(canViewStorage(gs, 0) === true, '郁金香是随时型：不在该格也能查看储存');
   const tulip = getEntries(gs, 0);
   check(tulip.length === 1 && tulip[0].itemId === 'item_tulip' && tulip[0].value === 10, '郁金香作为单个储存条目并带实例价值');
   const beforeTulip = InventorySystem.countItem(gs, 'item_tulip');
   takeAll(gs, 0);
   check(InventorySystem.countItem(gs, 'item_tulip') === beforeTulip + 1 && gs.map.outerTiles[0].contentId === null,
-    '郁金香从储存箱取走后田块清空');
+    '郁金香可在任意位置直接取走，取走后田块清空');
+  gs.player.x = 0;
+  gs.player.loc = { kind: 'outer', idx: 0 };
 
   setTile(gs, 0, 'facility_dandelion', { dandelionValue: 7 });
   const dand = getEntries(gs, 0);

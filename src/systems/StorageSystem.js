@@ -103,8 +103,8 @@ export const STORAGE_META = {
   },
   facility_tulip: {
     title: '郁金香',
-    viewRule: 'onTile',
-    takeRule: 'onTile',
+    viewRule: 'anytime',
+    takeRule: 'anytime',
     special: 'tulip',
     entries: [{ itemId: 'item_tulip', special: 'tulip' }],
   },
