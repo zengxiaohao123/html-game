@@ -108,6 +108,7 @@ import { harvestCropBeforeRemove } from '../src/systems/CropHarvest.js';
 import { placeContent, clearContent } from '../src/systems/BuildSystem.js';
 import { migrateGS } from '../src/state/migrate.js';
 import { harvestPotato } from '../src/systems/PotatoSystem.js';
+import { getEntries, takeAll } from '../src/systems/StorageSystem.js';
 import { POOLS } from '../src/data/items.js';
 import { createEl } from '../src/ui/dom.js';
 import { fieldContentRows } from '../src/data/fieldTraits.js';
@@ -664,7 +665,14 @@ head('10. 南瓜：日末 +12；满 100 储存；进入取走且田块消失');
   check(at(ANCHOR).contentState.pumpkinStored === 1 && at(ANCHOR).contentState.pumpkinGrowth === 100,
     '88 + 12 = 100 → 储存南瓜 ×1，成长值封顶');
   enterTile(ANCHOR);
-  check(at(ANCHOR).contentId === null && count('item_pumpkin') === 1, '进入取走南瓜，南瓜田块消失', at(ANCHOR).contentId);
+  check(at(ANCHOR).contentId === 'facility_pumpkin' && count('item_pumpkin') === 0,
+    '进入时不再自动取走南瓜，田块保留', at(ANCHOR).contentId);
+  const pumpkinEntries = getEntries(gs, ANCHOR);
+  check(pumpkinEntries.length === 1 && pumpkinEntries[0].itemId === 'item_pumpkin' && pumpkinEntries[0].qty === 1,
+    '南瓜进入储存箱条目', pumpkinEntries);
+  const taken = takeAll(gs, ANCHOR);
+  check(taken === 1 && at(ANCHOR).contentId === null && count('item_pumpkin') === 1,
+    '从储存箱取走南瓜后，南瓜田块消失', { taken, contentId: at(ANCHOR).contentId });
 }
 
 // ════════════════════════════════════════════════════════════

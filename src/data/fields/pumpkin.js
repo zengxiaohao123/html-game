@@ -1,7 +1,7 @@
 // src/data/fields/pumpkin.js
 // 南瓜田块（FAC-020）
 // 【每一日结束时】获得12成长值。成长值达到100后，储存南瓜*1（至多1），并有50%概率获得南瓜田块*1
-// 【进入时】取走南瓜，南瓜田块也随之消失
+// 【进入时】可打开储存取走南瓜，取走后南瓜田块消失（不再自动取走）
 // 【受祝福时】获得30成长值
 //
 // 口径：每块独立成长；满 100 后成长值封顶（不囤积）；储存满期间不再结算；
@@ -12,7 +12,7 @@ import { EventBus } from '../../core/EventBus.js';
 import { GE } from '../../core/GameEvents.js';
 import { Random } from '../../core/Random.js';
 import { addItem } from '../../systems/InventorySystem.js';
-import { produce, takeStoredToBag, CHANNEL } from '../../systems/ProduceSystem.js';
+import { produce, CHANNEL } from '../../systems/ProduceSystem.js';
 import { ITEMS } from '../items.js';
 import {
   defineField, afterStorageChange, eachOwnTile, registerSelfHook, refreshTile, stateOf, tileOf, toast,
@@ -91,24 +91,6 @@ export const PumpkinField = defineField({
       toast(`✨ 成长值 +${PUMPKIN_BLESS_GROWTH}（${pumpkinGrowthOf(tile)}/${PUMPKIN_THRESHOLD}）`, 2200);
     });
 
-    // 【进入时】取走南瓜，田块消失
-    registerSelfHook('onEnter', this, ({ gs }, ref) => {
-      const tile = tileOf(gs, ref);
-      if (!tile) return;
-      const qty = pumpkinStoredOf(tile);
-      if (qty <= 0) {
-        toast('🎃 还没有可取的南瓜', 1600);
-        return;
-      }
-      takeStoredToBag(gs, ref, 'item_pumpkin', qty);
-      tile.contentId = null;
-      tile.contentState = {};
-      tile.states = [];
-      EventBus.emit(GE.TILE_CONTENT_CHANGED, { tileIdx: ref, tileRef: ref, oldContentId: this.id, newContentId: null });
-      EventBus.emit(GE.TOAST_SHOW, {
-        text: `🎃 取走南瓜 ×${qty}，${ITEMS[this.id]?.name || '南瓜田块'}随之消失`, duration: 2400,
-      });
-      refreshTile(gs, ref);
-    });
+    // 【进入时】改为玩家在储存箱里手动取走；取空后由 StorageSystem 统一清空田块
   },
 });

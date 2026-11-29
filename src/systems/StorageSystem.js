@@ -20,6 +20,8 @@ import { isSuppressed } from './SuppressSystem.js';
 import { takeStoredToBag } from './ProduceSystem.js';
 import { syncPumpkin } from './PassiveItemSystem.js';
 import { syncBlueBreath } from './BlueBreathSystem.js';
+import { InventorySystem } from './InventorySystem.js';
+import { pickTulip, tulipSettleValue } from './TulipSystem.js';
 import {
   hasPotatoHardship,
   potatoCapacity,
@@ -99,6 +101,35 @@ export const STORAGE_META = {
       { itemId: 'item_wheat', feedKey: 'item_wheat' },
     ],
   },
+  facility_tulip: {
+    title: '郁金香',
+    viewRule: 'onTile',
+    takeRule: 'onTile',
+    special: 'tulip',
+    entries: [{ itemId: 'item_tulip', special: 'tulip' }],
+  },
+  facility_dandelion: {
+    title: '蒲公英',
+    viewRule: 'onTile',
+    takeRule: 'onTile',
+    destroyOnEmpty: true,
+    entries: [{ itemId: 'item_dandelion', special: 'clearTile' }],
+  },
+  facility_ghost_grass: {
+    title: '幽怜草',
+    viewRule: 'onTile',
+    takeRule: 'onTile',
+    destroyOnEmpty: true,
+    entries: [{ itemId: 'item_ghost_grass', special: 'clearTile' }],
+  },
+  facility_pumpkin: {
+    title: '南瓜',
+    cap: 1,
+    viewRule: 'onTile',
+    takeRule: 'onTile',
+    destroyOnEmpty: true,
+    entries: [{ itemId: 'item_pumpkin', legacyKey: 'pumpkinStored' }],
+  },
 };
 
 export function storageMetaOf(contentId) {
@@ -148,6 +179,19 @@ export function getEntries(gs, ref) {
     return total > 0
       ? [{ itemId: 'item_potato', qty: total, shared: 'potato' }]
       : [];
+  }
+
+  // 郁金香 / 蒲公英 / 幽怜草：单件实例价值，直接作为储存条目展示与取走
+  if (tile.contentId === 'facility_tulip') {
+    return [{ itemId: 'item_tulip', qty: 1, value: tulipSettleValue(gs, tile, ref), special: 'tulip' }];
+  }
+  if (tile.contentId === 'facility_dandelion') {
+    const value = Math.max(0, Math.floor(Number(cs.dandelionValue) || 1));
+    return [{ itemId: 'item_dandelion', qty: 1, value, special: 'clearTile' }];
+  }
+  if (tile.contentId === 'facility_ghost_grass') {
+    const value = Math.max(0, Math.floor(Number(cs.ghostValue) || 12));
+    return [{ itemId: 'item_ghost_grass', qty: 1, value, special: 'clearTile' }];
   }
 
   const out = [];
@@ -250,6 +294,37 @@ function notifyTile(gs, ref) {
   else if (isFenceRef(ref)) EventBus.emit(GE.FENCE_TILE_UPDATED, { tileRef: ref });
 }
 
+function clearTile(gs, ref, tile) {
+  if (!tile) return;
+  const oldContentId = tile.contentId;
+  tile.contentId = null;
+  tile.contentState = {};
+  tile.states = [];
+  EventBus.emit(GE.TILE_CONTENT_CHANGED, {
+    tileIdx: typeof ref === 'number' ? ref : undefined,
+    tileRef: ref,
+    oldContentId,
+    newContentId: null,
+  });
+  syncPumpkin(gs);
+  notifyTile(gs, ref);
+}
+
+/**
+ * 某条目当前允许的取走方式：
+ *   'none'    完全不可取（草莓未满）
+ *   'allOnly' 只能整条取走（草莓已满 → 仅 Ctrl+左键 / 一键取走）
+ *   'normal'  左键 1 / 右键一半 / Ctrl 全部
+ */
+export function takeModeOf(gs, ref, entry) {
+  if (!entry || !canViewStorage(gs, ref)) return 'none';
+  const meta = storageMetaOf(getTile(gs, ref)?.contentId);
+  if (meta?.takeRule === 'full' && entry.itemId === 'item_strawberry') {
+    return isStorageFull(gs, ref) ? 'allOnly' : 'none';
+  }
+  return 'normal';
+}
+
 /**
  * 从储存箱取走某个条目。
  * @param {object} gs
@@ -259,9 +334,28 @@ function notifyTile(gs, ref) {
  * @returns {number} 实际取走数量
  */
 export function takeEntry(gs, ref, entry, qty) {
-  if (!entry || !canTakeStorage(gs, ref)) return 0;
+  if (!entry || !canViewStorage(gs, ref)) return 0;
+  const tile = getTile(gs, ref);
+  if (!tile) return 0;
+  const meta = storageMetaOf(tile.contentId);
+
   let n = Math.max(0, Math.floor(Number(qty) || 0));
   if (n <= 0) return 0;
+
+  // 郁金香：单件实例价值，走原有采摘结算（含负价值扣金币、清空田块）
+  if (entry.special === 'tulip') {
+    const r = pickTulip(gs, tile, { ref });
+    EventBus.emit(GE.INVENTORY_CHANGE);
+    notifyTile(gs, ref);
+    return r && r.settled !== undefined ? 1 : 0;
+  }
+  // 蒲公英 / 幽怜草：单件实例价值，取走即清空田块
+  if (entry.special === 'clearTile') {
+    InventorySystem.addItem(gs, entry.itemId, 1, { value: entry.value });
+    clearTile(gs, ref, tile);
+    EventBus.emit(GE.INVENTORY_CHANGE);
+    return 1;
+  }
 
   // 薯道难公共池
   if (entry.shared === 'potato') {
@@ -272,11 +366,13 @@ export function takeEntry(gs, ref, entry, qty) {
   n = Math.min(n, entry.qty);
   if (n <= 0) return 0;
 
-  const tile = getTile(gs, ref);
-  if (!tile) return 0;
-  const cs = csOf(tile);
-  const meta = storageMetaOf(tile.contentId);
+  // 草莓：满仓才可取，而且只能整条取走（Ctrl+左键 / 一键取走）
+  if (meta?.takeRule === 'full' && entry.itemId === 'item_strawberry') {
+    if (!isStorageFull(gs, ref)) return 0;
+    if (n < entry.qty) return 0;
+  }
 
+  const cs = csOf(tile);
   let remain = n;
   // 1) 条目化结构
   if (Array.isArray(cs.storage)) {
@@ -317,17 +413,28 @@ export function takeEntry(gs, ref, entry, qty) {
   const actual = n - remain;
   if (actual <= 0) return 0;
 
-  takeStoredToBag(gs, ref, entry.itemId, actual);
+  // 带实例价值的条目按单价入库；其余走原产出/储存口径
+  if (entry.value !== undefined && entry.value !== null) {
+    InventorySystem.addItem(gs, entry.itemId, actual, { value: entry.value });
+  } else {
+    takeStoredToBag(gs, ref, entry.itemId, actual);
+  }
   syncPumpkin(gs);
   if (meta?.effectOnTake === 'blueBreath') syncBlueBreath(gs);
   EventBus.emit(GE.INVENTORY_CHANGE);
-  notifyTile(gs, ref);
+
+  // 南瓜等「取完即消失」的田块
+  if (meta?.destroyOnEmpty && totalStored(gs, ref) <= 0) {
+    clearTile(gs, ref, tile);
+  } else {
+    notifyTile(gs, ref);
+  }
   return actual;
 }
 
-/** 一键取走：按当前可取的条目全部取走 */
+/** 一键取走：始终可点击，按规则逐项尝试；规则不允许的条目不会被取走 */
 export function takeAll(gs, ref) {
-  if (!canTakeStorage(gs, ref)) return 0;
+  if (!canViewStorage(gs, ref)) return 0;
   const entries = getEntries(gs, ref);
   let total = 0;
   for (const e of entries) {
@@ -351,6 +458,7 @@ export const StorageSystem = {
   isStorageFull,
   canViewStorage,
   canTakeStorage,
+  takeModeOf,
   stackLimitOf,
   takeEntry,
   takeAll,

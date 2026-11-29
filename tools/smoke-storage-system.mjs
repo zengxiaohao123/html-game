@@ -130,5 +130,58 @@ console.log('\n═══ 6. 多格展开与总容量 ═══');
   check(Number.isFinite(cap) && cap > 0, `啤酒花容量 ${cap}`);
 }
 
+console.log('\n═══ 7. 郁金香 / 蒲公英 / 幽怜草 / 南瓜已并入储存类 ═══');
+{
+  const gs = fresh();
+  setTile(gs, 0, 'facility_tulip', { tulipValue: 10, tulipStacks: 0 });
+  const tulip = getEntries(gs, 0);
+  check(tulip.length === 1 && tulip[0].itemId === 'item_tulip' && tulip[0].value === 10, '郁金香作为单个储存条目并带实例价值');
+  const beforeTulip = InventorySystem.countItem(gs, 'item_tulip');
+  takeAll(gs, 0);
+  check(InventorySystem.countItem(gs, 'item_tulip') === beforeTulip + 1 && gs.map.outerTiles[0].contentId === null,
+    '郁金香从储存箱取走后田块清空');
+
+  setTile(gs, 0, 'facility_dandelion', { dandelionValue: 7 });
+  const dand = getEntries(gs, 0);
+  check(dand.length === 1 && dand[0].value === 7, '蒲公英单价进入储存条目');
+  takeAll(gs, 0);
+  check(gs.map.outerTiles[0].contentId === null, '蒲公英取走后田块清空');
+
+  setTile(gs, 0, 'facility_ghost_grass', { ghostValue: 28 });
+  const ghost = getEntries(gs, 0);
+  check(ghost.length === 1 && ghost[0].value === 28, '幽怜草单价进入储存条目');
+  takeAll(gs, 0);
+  check(gs.map.outerTiles[0].contentId === null, '幽怜草取走后田块清空');
+
+  setTile(gs, 0, 'facility_pumpkin', { pumpkinGrowth: 100, pumpkinStored: 1 });
+  const pk = getEntries(gs, 0);
+  check(pk.length === 1 && pk[0].itemId === 'item_pumpkin' && pk[0].qty === 1, '南瓜进入储存条目');
+  takeAll(gs, 0);
+  check(gs.map.outerTiles[0].contentId === null, '南瓜取走后田块消失');
+}
+
+console.log('\n═══ 8. 草莓混箱：未满只锁草莓，其它产物可一键取走 ═══');
+{
+  const gs = fresh();
+  const t = setTile(gs, 0, 'facility_strawberry', {
+    strawberryStored: 3,
+    storage: [{ itemId: 'item_potato', qty: 1 }],
+  });
+  const berry = getEntries(gs, 0).find((e) => e.itemId === 'item_strawberry');
+  check(takeEntry(gs, 0, berry, 1) === 0 && takeEntry(gs, 0, berry, berry.qty) === 0,
+    '未满时草莓任何方式都取不走');
+  const beforePotato = InventorySystem.countItem(gs, 'item_potato');
+  const got = takeAll(gs, 0);
+  check(got === 1 && InventorySystem.countItem(gs, 'item_potato') === beforePotato + 1 && t.contentState.strawberryStored === 3,
+    '一键取走只取走土豆，草莓保留', { got, left: t.contentState.strawberryStored });
+
+  t.contentState.strawberryStored = 5;
+  const berry2 = getEntries(gs, 0).find((e) => e.itemId === 'item_strawberry');
+  check(takeEntry(gs, 0, berry2, 1) === 0, '满仓后仍不能用左键单个取草莓');
+  const beforeBerry = InventorySystem.countItem(gs, 'item_strawberry');
+  check(takeEntry(gs, 0, berry2, berry2.qty) === 5, '满仓后 Ctrl 整条取走 5 个草莓');
+  check(InventorySystem.countItem(gs, 'item_strawberry') === beforeBerry + 5, '草莓进入背包');
+}
+
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
 if (fail > 0) process.exit(1);

@@ -1289,14 +1289,15 @@ minesNextId: 1,   // 地雷 id 自增序号（逻辑值，入日初基线）
 | 项 | 实现 |
 |---|---|
 | 模块 | 数据层 `src/systems/StorageSystem.js`；窗口 `src/ui/StorageBoxUI.js` |
-| 元数据 | `STORAGE_META` 覆盖土豆、草莓、豌豆、啤酒花、蘑菇、蓝星果、鸡舍；含 `cap / viewRule / takeRule / entries / shared / effectOnTake` |
-| 条目 | `contentState.storage: [{ itemId, qty, value?, tags? }]`；旧字段（`strawberryStored` / `potatoStored` / `eggStored` / `henhouseFeed` 等）由 `getEntries` 合并读取、取走回写 |
-| 容量 | 理论 30×99；实际 `capacityOf`；鸡舍鸡蛋组共享 10、饲料不计入鸡蛋上限但占理论格数；薯道难公共池按土豆规则 |
-| 取走规则 | `canViewStorage`（进入时 = 站在该格、压制封禁）、`canTakeStorage`（草莓满仓前禁用全部取走） |
-| 窗口 | 3×10 格；左键 1 / 右键一半（ceil）/ Ctrl 全部 / 一键取走；多窗、拖拽、层级置顶、不穿透 |
-| 生命周期 | 换日 / 存档 / 读档 / 剧情事件关闭全部；回合推进刷新（离开「进入时」田块即关闭）；开窗不暂停实时 |
-| 信息区 | 删除储存滑动条与「取走 / 采摘」；统一「查看储存」，且不显示箱内数量；获得类 / 采摘类（郁金香、蒲公英、幽怜草）不设该入口 |
-| 验收 | `tools/smoke-storage-system.mjs`（查看规则、草莓满仓、条目化价值、鸡舍饲料、薯道难公共池、容量）；`tools/smoke-ui.mjs`（入口与旧按钮移除） |
+| 元数据 | `STORAGE_META` 覆盖土豆、草莓、豌豆、啤酒花、蘑菇、蓝星果、鸡舍、郁金香、蒲公英、幽怜草、南瓜；含 `cap / viewRule / takeRule / special / destroyOnEmpty / entries / shared / effectOnTake` |
+| 条目 | `contentState.storage: [{ itemId, qty, value?, tags? }]`；旧字段（`strawberryStored` / `potatoStored` / `eggStored` / `henhouseFeed` / `pumpkinStored` 等）由 `getEntries` 合并读取、取走回写；郁金香 / 蒲公英 / 幽怜草以单件实例价值直接生成条目 |
+| 容量 | 理论 30×99；实际 `capacityOf`；鸡舍鸡蛋组共享 10、饲料不计入鸡蛋上限但占理论格数；薯道难公共池按土豆规则；南瓜 1 |
+| 取走规则 | `canViewStorage`（进入时 = 站在该格、压制封禁）；`takeModeOf`：`normal` / `allOnly`（草莓满仓后仅 Ctrl 整取）/ `none`（草莓未满）。草莓混箱时其它产物不受限制 |
+| 一键取走 | 按钮**始终可点击**，`takeAll` 逐项尝试；规则不允许的条目取不走 |
+| 窗口 | 3×10 格；左键 1 / 右键一半（ceil）/ Ctrl 全部 / 一键取走；多窗、拖拽、层级置顶、不穿透；每格左上角显示当前单价（所有物品）、右下角数量 |
+| 生命周期 | 换日 / 存档 / 读档 / 剧情事件关闭全部；回合推进刷新（离开「进入时」田块即关闭）；开窗不暂停实时；**关闭窗口不联动关闭信息区** |
+| 信息区 | 删除储存滑动条与「取走 / 采摘」；统一「查看储存」，且不显示箱内数量；郁金香 / 蒲公英 / 幽怜草 / 南瓜也已并入储存类，信息区不再呈现价值；南瓜改为进入时手动取走，取走后田块消失 |
+| 验收 | `tools/smoke-storage-system.mjs`（查看规则、草莓满仓与混箱、条目化价值、鸡舍饲料、薯道难公共池、四类新储存、容量）；`tools/smoke-ui.mjs`（入口与旧按钮移除） |
 
 ### 11.8 事件扩展
 

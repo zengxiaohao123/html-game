@@ -29,13 +29,6 @@ import { VEHICLES } from '../data/vehicles.js';
 import { VehicleSystem } from '../systems/VehicleSystem.js';
 import { getCreatureDef } from '../data/creatures.js';
 import { syncPumpkin } from '../systems/PassiveItemSystem.js';
-import {
-  tulipStacks,
-  tulipInitialValue,
-  tulipDisplayValue,
-  tulipSettleValue,
-  pickTulip,
-} from '../systems/TulipSystem.js';
 import { POTIONS } from '../data/potions.js';
 import { getBuff } from '../data/buffs.js';
 import { ITEMS, GLOSSARY } from '../data/items.js';
@@ -526,8 +519,7 @@ export class InfoPanel {
 
     if (contentId === 'facility_pumpkin') {
       const growth = Math.max(0, Number(cs.pumpkinGrowth) || 0);
-      const stored = Math.max(0, Math.min(1, Number(cs.pumpkinStored) || 0));
-      rows.push(`🎃 成长值 ${growth} / ${PUMPKIN_THRESHOLD}${stored > 0 ? '（已储存南瓜 ×1）' : ''}`);
+      rows.push(`🎃 成长值 ${growth} / ${PUMPKIN_THRESHOLD}`);
     } else if (contentId === 'facility_starfruit') {
       const growth = Math.max(0, Number(cs.starfruitGrowth) || 0);
       rows.push(`⭐ 成长值 ${growth} / ${STARFRUIT_THRESHOLD}（开始 / 结束 / 进入时 +${STARFRUIT_GAIN}）`);
@@ -571,7 +563,7 @@ export class InfoPanel {
     const FACILITIES_WITH_OPTIONS = new Set([
       'facility_potato', 'facility_strawberry', 'facility_pea',
       'facility_tulip', 'facility_dandelion', 'facility_ghost_grass',
-      'facility_henhouse', 'facility_slimehouse',
+      'facility_henhouse', 'facility_slimehouse', 'facility_pumpkin',
       'facility_hops', 'facility_mushroom', 'facility_blue_star_fruit',
     ]);
     if (contentId && FACILITIES_WITH_OPTIONS.has(contentId)) {
@@ -579,10 +571,8 @@ export class InfoPanel {
       // 取走型特性同受【压制】约束：被压制时，即使满足原本条件也不能取走
       const suppressedNow = ref !== undefined && ref !== null && isSuppressed(gs, ref);
       // L-04：功能选项区仅在「身处该格」或「该设施存在随时可用的选项」时渲染。
-      //   郁金香/蒲公英/幽怜草（随时采摘）、鸡舍/史莱姆屋（随时开关门）属于后者；
-      //   土豆/草莓/豌豆只有身处该格才有可操作选项 → 不在该格时整块不显示。
+      //   鸡舍/史莱姆屋（随时开关门）属于后者；储存类田块统一要求身处该格。
       const REMOTE_OPTION_FACILITIES = new Set([
-        'facility_tulip', 'facility_dandelion', 'facility_ghost_grass',
         'facility_henhouse', 'facility_slimehouse',
       ]);
       const showSection = onTile || REMOTE_OPTION_FACILITIES.has(contentId);
@@ -617,115 +607,6 @@ export class InfoPanel {
       } else {
       // 每个设施的功能选项
       switch (contentId) {
-        case 'facility_tulip': {
-          // 🌷 郁金香：随时可点采摘
-          // 魔导书体系：内部价值可为负（真实累加）；无《泡沫》时对外显示 max(0, 价值)、按 0 结算
-          const displayValue = tulipDisplayValue(gs, tile, ref);
-          const stacks = tulipStacks(tile);
-          const settled = tulipSettleValue(gs, tile, ref);
-          // 经济上行：只抬高「初始价值」基线（追溯所有郁金香田块），不改当前价值；
-          // 叠放增量 = 当前基线
-          const baseline = tulipInitialValue(gs);
-          createEl('div', {
-            style: { fontSize: '12px', color: '#666', marginBottom: '6px' },
-            text: `🌷 当前价值：${displayValue}${stacks > 0 ? `（叠放 ${stacks} 层 · 波动 ×${stacks + 1}）` : ''}`,
-            parent: this.bodyWrap,
-          });
-          createEl('div', {
-            style: { fontSize: '12px', color: '#888', marginBottom: '6px' },
-            text: `🌱 初始价值基线：${baseline}（叠放时 +${baseline}）`,
-            parent: this.bodyWrap,
-          });
-          const hint = settled < 0
-            ? `采摘将扣除 ${-settled} 金币（金币可为负）`
-            : settled > 0
-              ? `采摘获得价值 ${settled} 的郁金香`
-              : '采摘获得 0 价值郁金香';
-          createEl('div', {
-            style: { fontSize: '12px', color: settled < 0 ? '#b04040' : '#666', marginBottom: '6px' },
-            text: hint,
-            parent: this.bodyWrap,
-          });
-          // 强制拆除判定读显示值（§16.5.4）：没有《泡沫》时显示值恒 ≥ 0，永远不会触发
-          if (displayValue < -100) {
-            createEl('div', {
-              style: { fontSize: '12px', color: '#b04040', marginBottom: '6px' },
-              text: '⚠ 价值低于 -100：下一日开始时将被强制拆除',
-              parent: this.bodyWrap,
-            });
-          }
-          createEl('button', {
-            class: 'action-btn',
-            style: { width: '100%', fontSize: '13px', background: '#ffe0f0' },
-            text: `🌷 采摘（获得 1 × 郁金香）`,
-            parent: this.bodyWrap,
-            onclick: () => {
-              const curTile = readTile();
-              pickTulip(gs, curTile, { ref });
-              this._renderBody();
-            },
-          });
-          break;
-        }
-
-        case 'facility_dandelion': {
-          // 🌼 蒲公英田块：价值随移动距离增长，随时可采摘（采摘后地块内容消失）
-          const v = Math.max(0, tile.contentState?.dandelionValue || 1);
-          createEl('div', {
-            style: { fontSize: '12px', color: '#666', marginBottom: '6px' },
-            text: `🌼 当前价值：${v}（每移动 1 格 +1）`,
-            parent: this.bodyWrap,
-          });
-          createEl('button', {
-            class: 'action-btn',
-            style: { width: '100%', fontSize: '13px', background: '#fff2cc' },
-            text: '🌼 采摘（获得 1 × 蒲公英）',
-            parent: this.bodyWrap,
-            onclick: () => {
-              const curTile = readTile();
-              const cur = Math.max(0, curTile.contentState?.dandelionValue || 1);
-              InventorySystem.addItem(gs, 'item_dandelion', 1, { value: cur });
-              curTile.contentId = null;
-              curTile.contentState = {};
-              syncPumpkin(gs); // A-12：储存作物数 -1
-              this._notifyTileChanged(ref);
-              EventBus.emit(GE.INVENTORY_CHANGE);
-              EventBus.emit(GE.TOAST_SHOW, { text: `🌼 采摘成功！获得价值 ${cur} 的蒲公英`, duration: 2000 });
-              this._renderBody();
-            },
-          });
-          break;
-        }
-
-        case 'facility_ghost_grass': {
-          // 🌙 幽怜草田块：受祝福加价，本日未受祝福次日枯萎（站该格采摘）
-          const v = Math.max(0, tile.contentState?.ghostValue || 12);
-          createEl('div', {
-            style: { fontSize: '12px', color: '#666', marginBottom: '6px' },
-            text: `🌙 当前价值：${v}`,
-            parent: this.bodyWrap,
-          });
-          createEl('button', {
-            class: 'action-btn',
-            style: { width: '100%', fontSize: '13px', background: '#e8e0ff' },
-            text: '🌙 采摘（获得 1 × 幽怜草）',
-            parent: this.bodyWrap,
-            onclick: () => {
-              const curTile = readTile();
-              const cur = Math.max(0, curTile.contentState?.ghostValue || 12);
-              InventorySystem.addItem(gs, 'item_ghost_grass', 1, { value: cur });
-              curTile.contentId = null;
-              curTile.contentState = {};
-              syncPumpkin(gs); // A-12：储存作物数 -1
-              this._notifyTileChanged(ref);
-              EventBus.emit(GE.INVENTORY_CHANGE);
-              EventBus.emit(GE.TOAST_SHOW, { text: `🌙 采摘成功！获得价值 ${cur} 的幽怜草`, duration: 2000 });
-              this._renderBody();
-            },
-          });
-          break;
-        }
-
         case 'facility_slimehouse': {
           // 🟢 史莱姆屋：随时显示开门/关门（逻辑同鸡舍）
           this._renderDoorControl(tile, gs, { name: '史莱姆屋' });

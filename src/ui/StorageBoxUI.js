@@ -1,16 +1,18 @@
 // src/ui/StorageBoxUI.js
 // 储存箱窗口（覆盖层 UI）
 //
-// 设计口径（用户 2026-11-29）：
+// 口径（用户 2026-11-29 修正）：
 //   · 每个储存类田块各自独立窗口，可同时存在多个；可拖拽、可重叠遮挡；
-//     正在操作的窗口层级最高；拒绝鼠标穿透，只有最上层窗口响应点击
+//     正在操作的窗口层级最高；拒绝鼠标穿透
 //   · 3 行 × 10 列 = 30 格，每格最多 99（按物品叠放规则）
-//   · 左键 = 取 1；右键 = 取一半（向上取整）；Ctrl+左键 = 取该格全部；
-//     窗口右侧「一键取走」= 取走该箱全部
-//   · 草莓等「满时取走」：未满时禁用鼠标取走与一键取走
+//   · 左键 = 取 1；右键 = 取该格一半（向上取整）；Ctrl+左键 = 取该格全部；
+//     右侧「一键取走」始终可点，点击后按规则逐项尝试，规则不允许就取不走
+//   · 草莓：未满时该物品不可取；满仓后只允许 Ctrl+左键整条取走或一键取走；
+//     箱内其它物品不受草莓规则影响
+//   · 每格左上角统一显示该物品当前单价（不是总价）
 //   · 被【压制】/离开「进入时」田块 → 立刻关闭对应窗口
 //   · 开窗不暂停实时；换日 / 存档 / 进入剧情或事件一律关闭全部窗口
-//   · 允许随时打开的储存箱，若未关窗就移动/祈福，则每回合刷新一次
+//   · 关闭储存窗不会联动关闭信息区（用户明确要求）
 
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
@@ -21,16 +23,14 @@ import {
   STORAGE_SLOTS,
   STORAGE_SLOT_STACK,
   getEntries,
-  capacityOf,
-  totalStored,
-  isStorageFull,
   canViewStorage,
-  canTakeStorage,
   takeEntry,
   takeAll,
+  takeModeOf,
   stackLimitOf,
   storageMetaOf,
 } from '../systems/StorageSystem.js';
+import { getItemValue } from '../systems/ValueSystem.js';
 
 function refKeyOf(ref) {
   if (typeof ref === 'number') return `o:${ref}`;
@@ -55,7 +55,6 @@ class StorageBoxManager {
     EventBus.on(GE.LOAD_DONE, closeAll);
     EventBus.on(GE.STORY_SHOW, closeAll);
     EventBus.on(GE.STORY_START, closeAll);
-    // 回合推进：刷新（随时可开的箱子按回合实时更新；离开「进入时」田块则关闭）
     EventBus.on(GE.TURN_ADVANCE, () => this.refreshAll());
     EventBus.on(GE.TILE_UPDATED, ({ tileIdx } = {}) => {
       const key = refKeyOf(tileIdx);
@@ -95,6 +94,7 @@ class StorageBoxManager {
       w.destroy();
       this.windows.delete(key);
     }
+    // 注意：关闭储存窗不关闭信息区（用户 2026-11-29 更正）
   }
 
   closeAll() {
@@ -127,20 +127,19 @@ class StorageBoxWindow {
     this.meta = storageMetaOf(tile.contentId);
     this.root = null;
     this.grid = null;
-    this.summary = null;
     this.takeAllBtn = null;
     this._drag = null;
   }
 
   mount(seed) {
-    const offset = ((seed - 1) % 5) * 28;
+    const offset = ((seed - 1) % 5) * 26;
     this.root = createEl('div', {
       style: {
         position: 'fixed',
-        left: `${140 + offset}px`,
+        left: `${150 + offset}px`,
         top: `${110 + offset}px`,
-        width: '430px',
-        background: 'rgba(250, 246, 236, 0.98)',
+        width: '470px',
+        background: '#faf6ec',
         border: '3px solid #3a3a3a',
         borderRadius: '12px',
         boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
@@ -148,10 +147,10 @@ class StorageBoxWindow {
         fontFamily: '"LXGW WenKai TC", sans-serif',
         color: '#3a2e20',
         userSelect: 'none',
+        overflow: 'hidden',
       },
       parent: document.body,
     });
-    // 拒绝鼠标穿透：整个窗口吞掉指针事件
     this.root.addEventListener('mousedown', (e) => {
       e.stopPropagation();
       this.focus();
@@ -162,21 +161,25 @@ class StorageBoxWindow {
     const header = createEl('div', {
       style: {
         display: 'flex', alignItems: 'center', gap: '8px',
-        padding: '8px 10px', cursor: 'move', borderBottom: '2px solid #b8a888',
-        background: '#efe4c8', borderRadius: '9px 9px 0 0',
+        height: '34px', boxSizing: 'border-box',
+        padding: '0 10px', cursor: 'move',
+        borderBottom: '2px solid #b8a888', background: '#efe4c8',
       },
       parent: this.root,
     });
     createEl('div', {
-      style: { flex: '1', fontSize: '15px', fontWeight: '700', color: '#5a4a2a' },
+      style: {
+        flex: '1', minWidth: '0', fontSize: '15px', fontWeight: '700',
+        color: '#5a4a2a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+      },
       text: `📦 ${this.meta?.title || '储存'} · 储存箱`,
       parent: header,
     });
     const closeBtn = createEl('div', {
       style: {
-        width: '24px', height: '24px', lineHeight: '22px', textAlign: 'center',
-        borderRadius: '50%', cursor: 'pointer', fontSize: '15px', color: '#a03030',
-        border: '2px solid #b07070', background: '#fff0f0',
+        width: '22px', height: '22px', lineHeight: '20px', textAlign: 'center',
+        borderRadius: '50%', cursor: 'pointer', fontSize: '14px', color: '#a03030',
+        border: '2px solid #b07070', background: '#fff0f0', boxSizing: 'border-box',
       },
       text: '✕',
       parent: header,
@@ -202,47 +205,44 @@ class StorageBoxWindow {
       window.addEventListener('mouseup', onUp);
     });
 
-    // 内容区：左侧 30 格 + 右侧操作列
+    // 内容区：左侧 30 格（固定 10×3）+ 右侧一键取走
     const body = createEl('div', {
-      style: { display: 'flex', gap: '10px', padding: '10px' },
+      style: { display: 'flex', alignItems: 'stretch', gap: '8px', padding: '8px' },
       parent: this.root,
-    });
-    const left = createEl('div', { style: { flex: '1', minWidth: '0' }, parent: body });
-    this.summary = createEl('div', {
-      style: { fontSize: '12px', color: '#6a5a3a', marginBottom: '6px' },
-      text: '',
-      parent: left,
     });
     this.grid = createEl('div', {
       style: {
         display: 'grid',
-        gridTemplateColumns: `repeat(10, 1fr)`,
-        gridTemplateRows: `repeat(3, 1fr)`,
+        gridTemplateColumns: 'repeat(10, 30px)',
+        gridTemplateRows: 'repeat(3, 30px)',
         gap: '3px',
         background: '#d8c8a8',
         padding: '4px',
         borderRadius: '6px',
+        flex: '0 0 auto',
       },
-      parent: left,
+      parent: body,
     });
     const right = createEl('div', {
-      style: { width: '76px', display: 'flex', flexDirection: 'column', gap: '6px' },
+      style: {
+        flex: '1', minWidth: '0',
+        display: 'flex', flexDirection: 'column',
+      },
       parent: body,
     });
     this.takeAllBtn = createEl('button', {
       class: 'action-btn',
-      style: { width: '100%', fontSize: '12px', padding: '10px 4px', background: '#ffe8b0' },
+      style: {
+        flex: '1', width: '100%', fontSize: '14px', lineHeight: '1.3',
+        padding: '6px 4px', background: '#ffe8b0', cursor: 'pointer',
+        whiteSpace: 'pre-line', boxSizing: 'border-box',
+      },
       text: '一键\n取走',
       parent: right,
     });
     this.takeAllBtn.addEventListener('click', () => {
       takeAll(this.gs, this.ref);
       this.refresh();
-    });
-    createEl('div', {
-      style: { fontSize: '10px', color: '#8a7a5a', lineHeight: '1.4' },
-      text: '左键 1\n右键 一半\nCtrl+左键 全部',
-      parent: right,
     });
 
     this.refresh();
@@ -264,26 +264,17 @@ class StorageBoxWindow {
     const gs = this.gs;
     const ref = this.ref;
     const entries = getEntries(gs, ref);
-    const cap = capacityOf(gs, ref);
-    const total = totalStored(gs, ref);
-    const full = isStorageFull(gs, ref);
-    const canTake = canTakeStorage(gs, ref);
-    const fullRule = this.meta?.takeRule === 'full';
-
-    this.summary.textContent = fullRule
-      ? `已储存 ${total} / ${cap}（满仓后可取走${full ? ' · 已满' : ''}）`
-      : `已储存 ${total} / ${cap} · 理论 ${STORAGE_SLOTS * STORAGE_SLOT_STACK}`;
 
     while (this.grid.firstChild) this.grid.removeChild(this.grid.firstChild);
 
-    // 展开成「格」：每个条目占 ceil(qty/99) 格（同物品可跨格），上限 30 格
+    // 展开成「格」：每个条目按物品叠放上限占格，最多 30 格
     const slots = [];
     for (const e of entries) {
       let left = e.qty;
       const stackMax = Math.min(STORAGE_SLOT_STACK, stackLimitOf(e.itemId));
       while (left > 0 && slots.length < STORAGE_SLOTS) {
         const stack = Math.min(left, stackMax);
-        slots.push({ ...e, qty: stack });
+        slots.push({ ...e, qty: stack, entryQty: e.qty });
         left -= stack;
       }
     }
@@ -291,20 +282,21 @@ class StorageBoxWindow {
 
     for (let i = 0; i < STORAGE_SLOTS; i += 1) {
       const slotData = slots[i];
+      const mode = slotData ? takeModeOf(gs, ref, slotData) : 'none';
       const slot = createEl('div', {
         style: {
           position: 'relative',
-          width: '34px',
-          height: '34px',
-          background: slotData ? '#fffaf0' : 'rgba(255,255,255,0.35)',
+          width: '30px',
+          height: '30px',
+          background: slotData ? '#fffaf0' : '#e9dcc0',
           border: '1px solid #b8a888',
           borderRadius: '3px',
           boxSizing: 'border-box',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          cursor: slotData && canTake ? 'pointer' : 'default',
-          opacity: slotData && !canTake ? '0.55' : '1',
+          cursor: slotData && mode !== 'none' ? 'pointer' : 'default',
+          opacity: slotData && mode === 'none' ? '0.5' : '1',
           overflow: 'hidden',
         },
         parent: this.grid,
@@ -316,52 +308,65 @@ class StorageBoxWindow {
         slot.appendChild(iconEl('items', slotData.itemId, {
           def,
           fallback: def.emoji || '❓',
-          size: '20px',
+          size: '18px',
         }));
       } catch (err) {
         slot.textContent = def.emoji || '❓';
       }
-      if (slotData.value !== undefined && slotData.value !== null) {
-        createEl('div', {
-          style: {
-            position: 'absolute', left: '1px', top: '0', fontSize: '9px',
-            color: '#a06010', fontWeight: '700', textShadow: '0 0 2px #fff',
-          },
-          text: String(slotData.value),
-          parent: slot,
-        });
-      }
+
+      // 左上角：该物品当前单价（所有物品都显示，不是总价）
+      const unitPrice = getItemValue(gs, slotData.itemId, {
+        baseValue: slotData.value !== undefined && slotData.value !== null
+          ? slotData.value
+          : def.value,
+      });
       createEl('div', {
         style: {
-          position: 'absolute', right: '1px', bottom: '0', fontSize: '9px',
-          color: '#3a2e20', fontWeight: '700', textShadow: '0 0 2px #fff',
+          position: 'absolute', left: '1px', top: '-1px', fontSize: '8px',
+          lineHeight: '10px', color: '#a06010', fontWeight: '700',
+          textShadow: '0 0 2px #fff', pointerEvents: 'none',
+        },
+        text: String(unitPrice),
+        parent: slot,
+      });
+      // 右下角：数量
+      createEl('div', {
+        style: {
+          position: 'absolute', right: '1px', bottom: '-1px', fontSize: '8px',
+          lineHeight: '10px', color: '#3a2e20', fontWeight: '700',
+          textShadow: '0 0 2px #fff', pointerEvents: 'none',
         },
         text: String(slotData.qty),
         parent: slot,
       });
-      slot.title = `${def.name || slotData.itemId} ×${slotData.qty}`;
+      slot.title = `${def.name || slotData.itemId} ×${slotData.qty}（单价 ${unitPrice}）`;
 
       slot.addEventListener('mousedown', (e) => e.stopPropagation());
       slot.addEventListener('click', (e) => {
-        if (!canTake) return;
-        const qty = (e.ctrlKey || e.metaKey) ? slotData.qty : 1;
-        takeEntry(gs, ref, slotData, qty);
+        if (mode === 'none') return;
+        const ctrl = e.ctrlKey || e.metaKey;
+        if (mode === 'allOnly') {
+          if (!ctrl) return;
+          takeEntry(gs, ref, slotData, slotData.entryQty);
+        } else {
+          takeEntry(gs, ref, slotData, ctrl ? slotData.qty : 1);
+        }
         this.refresh();
       });
       slot.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (!canTake) return;
+        if (mode !== 'normal') return; // 草莓只允许整条取走
         takeEntry(gs, ref, slotData, Math.ceil(slotData.qty / 2));
         this.refresh();
       });
     }
 
+    // 一键取走：始终可点击，不保证能取走；规则由 takeEntry 逐项判定
     if (this.takeAllBtn) {
-      const disabled = !canTake || total <= 0;
-      this.takeAllBtn.disabled = disabled;
-      this.takeAllBtn.style.opacity = disabled ? '0.45' : '1';
-      this.takeAllBtn.style.cursor = disabled ? 'not-allowed' : 'pointer';
+      this.takeAllBtn.disabled = false;
+      this.takeAllBtn.style.opacity = '1';
+      this.takeAllBtn.style.cursor = 'pointer';
     }
     return true;
   }
