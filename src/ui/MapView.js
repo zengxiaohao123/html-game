@@ -23,7 +23,7 @@ import { ProjectileView } from './ProjectileView.js';
 import * as Geometry from '../core/Geometry.js';
 import { playerRef, refsEqual, refOfXY, isLegalStandRef, tileRefKey, fenceRefOfIdx } from '../core/TileAccess.js';
 import { blueBreathSources } from '../systems/BlueBreathSystem.js';
-import { violetAuraSources, violetPerfumeBooks, mugwortAuraSources, ghostRainbowSources } from '../systems/AllyBonusSystem.js';
+import { violetAuraSources, violetPerfumeBooks, mugwortAuraSources } from '../systems/AllyBonusSystem.js';
 import { hasBook } from '../systems/GrimoireUtil.js';
 import { createEl, qs, iconEl } from './dom.js';
 
@@ -261,7 +261,6 @@ export class MapView {
       });
     }
     this._renderSquareAuras(layer, gs, ts);
-    this._renderRainbowAura(layer, gs, ts);
   }
 
   /** 3m × 3m 方形结界（紫罗兰香气 / 艾草守望） */
@@ -292,28 +291,6 @@ export class MapView {
     }
     if (hasBook(gs, 'grimoire_long_watch')) {
       for (const src of mugwortAuraSources(gs)) addSquare(src, 'mugwort');
-    }
-  }
-
-  /** 幽怜草彩虹：2 格距离（曼哈顿）→ 菱形范围 */
-  _renderRainbowAura(layer, gs, ts) {
-    const side = (4 / Math.SQRT2) * ts; // 对角半径 2 格
-    for (const src of ghostRainbowSources(gs)) {
-      createEl('div', {
-        class: ['ghost-rainbow-aura'],
-        style: {
-          position: 'absolute',
-          left: `${src.x * ts - side / 2}px`,
-          top: `${src.y * ts - side / 2}px`,
-          width: `${side}px`,
-          height: `${side}px`,
-          border: '2px dashed rgba(96,196,170,0.7)',
-          background: 'rgba(96,196,170,0.08)',
-          boxSizing: 'border-box',
-          transform: 'rotate(45deg)',
-        },
-        parent: layer,
-      });
     }
   }
 
@@ -1047,7 +1024,7 @@ export class MapView {
   }
 
   /** 指向模式的浮动提示条 */
-  _showAimHint(on) {
+  _showAimHint(on, text = '') {
     if (!on) {
       if (this._aimHintEl) { this._aimHintEl.remove(); this._aimHintEl = null; }
       return;
@@ -1055,7 +1032,7 @@ export class MapView {
     if (this._aimHintEl) return;
     this._aimHintEl = createEl('div', {
       class: ['aim-hint'],
-      text: '🎯 点击高亮地块使用道具 · ESC 取消',
+      text: text || '🎯 点击高亮地块使用道具 · ESC 取消',
       style: {
         position: 'absolute', left: '50%', top: '-38px', transform: 'translateX(-50%)',
         padding: '6px 16px', borderRadius: '999px',
@@ -1067,6 +1044,33 @@ export class MapView {
       },
       parent: this.root,
     });
+  }
+
+  /** 「任意坐标」指向：农场内任意一点（含外圈与栅栏内）都合法，不做地块判定 */
+  _bindPointAim() {
+    if (this._pointAim) return;
+    this._pointAim = (e) => {
+      if (!ItemTargeting.isPointMode() || this._dragMoved) return;
+      const rect = this.root.getBoundingClientRect();
+      const tilePx = (this.tileSize || 0) * (this._scale || 1);
+      if (!(tilePx > 0)) return;
+      const dims = Geometry.mapDims(this.gs);
+      const cols = dims?.cols ?? 0;
+      const rows = dims?.rows ?? 0;
+      const x = (e.clientX - rect.left) / tilePx;
+      const y = (e.clientY - rect.top) / tilePx;
+      if (x < 0 || y < 0 || x > cols || y > rows) return;
+      e.preventDefault();
+      e.stopPropagation();
+      ItemTargeting.handlePointClick(this.gs, x, y);
+    };
+    this.root.addEventListener('click', this._pointAim, true);
+  }
+
+  _unbindPointAim() {
+    if (!this._pointAim) return;
+    this.root.removeEventListener('click', this._pointAim, true);
+    this._pointAim = null;
   }
 
   /** 指向模式下 ESC 只取消指向，不打开设置面板 */
@@ -1111,7 +1115,14 @@ export class MapView {
     });
 
     // 道具指向模式：高亮合法地块、其余变暗
-    EventBus.on(GE.TARGETING_START, ({ valid }) => {
+    EventBus.on(GE.TARGETING_START, ({ valid, pointMode }) => {
+      if (pointMode) {
+        // 玉米加农炮等「任意点」模式：不做地块高亮（取消金光指示），只记录点击坐标
+        this._showAimHint(true, '🎯 点击农场内任意位置开火 · ESC 取消');
+        this._bindAimEsc();
+        this._bindPointAim();
+        return;
+      }
       const ok = new Set((valid || []).map((v) => tileRefKey(v)));
       this.tileEls.forEach((el, idx) => {
         el.classList.toggle('tile-aim-ok', ok.has(`o:${idx}`));
@@ -1136,6 +1147,7 @@ export class MapView {
       });
       this._showAimHint(false);
       this._unbindAimEsc();
+      this._unbindPointAim();
     });
 
     // MOVE

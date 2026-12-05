@@ -13,7 +13,7 @@ import { registerVioletGrimoires } from './VioletGrimoires.js';
 import { registerPumpkinFoolPlace } from './PumpkinFoolPlace.js';
 import { registerCornGrimoires } from './CornGrimoires.js';
 import { syncGrimoireAuras, recordVioletResidual } from './GrimoireAuraSystem.js';
-import { tickSuppressionTurns, syncDictatorSuppression } from './SuppressSystem.js';
+import { tickSuppressionTurns, syncDictatorSuppression, revalidateBlackberrySuppression } from './SuppressSystem.js';
 import { stepProjectiles } from './ProjectileSystem.js';
 import { getTile } from '../core/TileAccess.js';
 import { registerAlcoholGrimoires, tickAlcoholAddiction } from './AlcoholGrimoires.js';
@@ -72,23 +72,31 @@ export function initGrimoireBatch(getGS) {
     if (itemId === 'grimoire_alcohol') tickAlcoholAddiction(g, { acquired: true });
   });
 
-  // 紫罗兰被拆除/替换：记录 3 天残留香气
+  // 地块内容变化：紫罗兰残香 + 立即重算黑胡桃/独裁压制
   EventBus.on(GE.TILE_CONTENT_CHANGED, (p = {}) => {
-    if (p.oldContentId !== 'facility_lavender') return;
-    if (p.newContentId === 'facility_lavender') return;
     const gs = p.gs || getGS?.();
-    const ref = refFromPayload(p);
-    if (!gs || ref === null) return;
-    recordVioletResidual(gs, ref);
+    if (!gs) return;
+    if (p.oldContentId === 'facility_lavender' && p.newContentId !== 'facility_lavender') {
+      const ref = refFromPayload(p);
+      if (ref !== null) recordVioletResidual(gs, ref);
+    }
+    // 独裁一旦满足条件立刻压制/解除；黑胡桃来源消失后不残留旧压制
+    syncDictatorSuppression(gs);
+    revalidateBlackberrySuppression(gs);
     syncGrimoireAuras(gs);
   });
   EventBus.on(GE.INVENTORY_CHANGE, (p = {}) => {
-    if (p.type !== 'clear' || p.contentId !== 'facility_lavender') return;
     const gs = getGS?.();
-    const ref = refFromPayload(p);
-    if (!gs || ref === null) return;
-    recordVioletResidual(gs, ref);
-    syncGrimoireAuras(gs);
+    if (!gs) return;
+    if (p.type === 'clear' && p.contentId === 'facility_lavender') {
+      const ref = refFromPayload(p);
+      if (ref !== null) recordVioletResidual(gs, ref);
+    }
+    if (p.type === 'remove' && String(p.itemId || '').startsWith('grimoire_')) {
+      syncDictatorSuppression(gs);
+      revalidateBlackberrySuppression(gs);
+    }
+    if (p.type === 'clear' || p.type === 'remove') syncGrimoireAuras(gs);
   });
 
   // 实时步进：投射物 + 结界

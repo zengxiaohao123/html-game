@@ -107,9 +107,11 @@ const UNSELLABLE_TIER3 = new Set(['魔导书', '收藏品']);
 const UNSELLABLE_TIER2 = new Set(['技能']);
 const UNSHELLABLE_TIER1 = new Set(['载具']);
 
-/** 会员卡等折扣（0 = 无折扣） */
+/** 会员卡等折扣（0 = 无折扣）；直接看背包持有，初始测试背包里的会员卡也生效 */
 export function currentDiscount(gs) {
-  return gs?.flags?.shopDiscount || 0;
+  const flag = Number(gs?.flags?.shopDiscount) || 0;
+  const owned = InventorySystem.countItem(gs, 'collectible_membership_card') > 0 ? 0.5 : 0;
+  return Math.max(flag, owned);
 }
 
 /** 商品的实付价（已含折扣） */

@@ -108,6 +108,38 @@ export function startCustom(gs, opts = {}) {
   return { ok: true, pending: true };
 }
 
+/**
+ * 进入「任意坐标」指向模式（玉米加农炮：农场内任意一点，不绑定地块）。
+ * 不做地块高亮 → 地图不显示金光指示，只把点击坐标交给回调。
+ */
+export function startCustomPoint(gs, opts = {}) {
+  state = {
+    active: true,
+    itemId: CUSTOM_ID,
+    gs,
+    custom: { pointMode: true, onPoint: opts.onPoint, label: opts.label || '' },
+  };
+  EventBus.emit(GE.TARGETING_START, { itemId: CUSTOM_ID, valid: [], pointMode: true });
+  EventBus.emit(GE.TOAST_SHOW, {
+    text: `🎯 ${opts.label || '请点击农场内任意位置'}（ESC 取消）`,
+    duration: 2600,
+  });
+  return { ok: true, pending: true };
+}
+
+export function isPointMode() {
+  return !!(state.active && state.custom?.pointMode);
+}
+
+/** 地图点击入口（坐标指向模式） */
+export function handlePointClick(gs, x, y) {
+  if (!isPointMode()) return { ok: false, reason: 'inactive' };
+  const fn = state.custom.onPoint;
+  cancel('done');
+  try { fn?.(gs, x, y); } catch (e) { console.error('[Targeting] point action failed', e); }
+  return { ok: true };
+}
+
 /** 退出指向模式 */
 export function cancel(reason = 'manual') {
   if (!state.active) return;
@@ -171,9 +203,12 @@ export const ItemTargeting = {
   validTiles,
   start,
   startCustom,
+  startCustomPoint,
   cancel,
   isActive,
+  isPointMode,
   currentItem,
   handleTileClick,
+  handlePointClick,
   useAtTile,
 };

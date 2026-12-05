@@ -126,8 +126,22 @@ export function removeItem(gs, itemId, qty, opts = {}) {
  * 上限：12 格。满时提示，拒绝放入。
  * Phase 2B：支持 entry.value 透传（郁金香动态价值）
  */
+/** 与商店「是否可出售」保持同一口径：魔导书、收藏品、载具、技能等不可放入出货箱 */
+function isOutboxAllowed(def) {
+  if (!def) return true;
+  if (def.tier1 === '载具' || def.tier2 === '技能') return false;
+  if (def.tier3 === '魔导书' || def.tier3 === '收藏品') return false;
+  if (String(def.notes || '').includes('不可出售')) return false;
+  return true;
+}
+
 export function addToOutbox(gs, itemId, qty, extra = {}) {
   if (!itemId || qty <= 0) return false;
+  if (!isOutboxAllowed(ITEMS[itemId])) {
+    EventBus.emit(GE.TOAST_SHOW, { text: '🚫 该物品不可放入出货箱', duration: 2000 });
+    devLog.info('[Inventory] reject unsellable item from outbox', itemId);
+    return false;
+  }
   const outbox = gs.inventory.outbox;
   const useValue = extra?.value !== undefined;
   const tags = Array.isArray(extra?.tags) && extra.tags.length > 0 ? extra.tags.slice() : null;

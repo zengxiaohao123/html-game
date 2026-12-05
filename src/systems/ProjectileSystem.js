@@ -168,7 +168,8 @@ function hitCabbage(gs, p, target, deaths) {
   if (hasBook(gs, 'grimoire_peel_layers')) applyPeelStacks(gs, target);
   if (hasBook(gs, 'grimoire_lucky_cabbage')) {
     if (Math.random() < 0.10) grantGold(gs, 1);
-    if (Math.random() < 0.45) spawnCabbage(gs, p.sourceRef, target);
+    // 目标已被击杀则不再递归生成（避免飞向尸体）
+    if (target.hp > 0 && Math.random() < 0.45) spawnCabbage(gs, p.sourceRef, target);
   }
   if (target.hp <= 0) deaths.markDead(target);
   EventBus.emit(GE.TOAST_SHOW, {
@@ -224,6 +225,8 @@ export function stepProjectiles(gs, dt = 0.2) {
     let consumed = false;
     for (const c of creatures) {
       if (!c || c.hp <= 0 || c.dead || c.housed || !c.pos) continue;
+      // 豌豆只命中敌人：不能误伤友方生物
+      if (!isEnemy(c)) continue;
       if (p.hitIds?.includes(c.id)) continue;
       const rr = (p.radius || 0.16) + (c.radius || 0.25);
       if (Math.hypot(c.pos.x - p.x, c.pos.y - p.y) > rr) continue;

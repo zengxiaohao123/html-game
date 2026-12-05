@@ -10,6 +10,7 @@ import { getGold, addGold } from './GoldSystem.js';
 import { addStarfruitGrowth } from '../data/fields/starfruit.js';
 import { addPumpkinGrowth } from '../data/fields/pumpkin.js';
 import { addFoolGrowth } from '../data/fields/fool.js';
+import { refreshTile } from '../data/fields/fieldKit.js';
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
 
@@ -82,6 +83,8 @@ export function triggerStarCrossGrowth(gs, srcRef) {
     if (tile.contentId === STARFRUIT_ID) addStarfruitGrowth(gs, ref, tile, 16);
     else if (tile.contentId === 'facility_pumpkin') addPumpkinGrowth(gs, ref, tile, 16);
     else if (tile.contentId === 'facility_fool') addFoolGrowth(gs, ref, tile, 16);
+    // 成长值变化后立即刷新该格 UI（否则信息区仍显示旧值，看起来像未生效）
+    refreshTile(gs, ref);
     n += 1;
   }
   if (n > 0) EventBus.emit(GE.TOAST_SHOW, { text: `⭐ 东衔西接：${n} 块田块成长值 +16`, duration: 1800 });

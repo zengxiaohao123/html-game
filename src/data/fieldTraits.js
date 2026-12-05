@@ -13,7 +13,7 @@ import { ITEMS } from './items.js';
 import { countItem } from '../systems/InventorySystem.js';
 import { FieldEffects } from '../systems/FieldEffects.js';
 import { hasAdjacentWater } from '../systems/ProduceSystem.js';
-import { getTile, refXY } from '../core/TileAccess.js';
+import { contentEntries, getTile, refXY } from '../core/TileAccess.js';
 import { normalizeTerrain } from './terrains.js';
 import { FieldLinks } from '../systems/FieldLinks.js';
 import { cornTraitsFailed } from '../systems/CornGrimoires.js';
@@ -77,16 +77,16 @@ export function isTraitLine(line) {
  */
 const ownsBook = (gs, id) => !!gs && countItem(gs, id) >= 1;
 
-/** 杨桃：该格所在行或列是否已有 >=3 个杨桃田块 */
+/** 杨桃：该格所在行或列是否已有 >=3 个杨桃田块（外圈与栅栏内统一按网格坐标统计） */
 function starRowEligible(gs, ref) {
   if (!gs || ref === null || ref === undefined) return false;
   const p = refXY(gs, ref);
   if (!p) return false;
   let row = 0;
   let col = 0;
-  for (const t of [...(gs.map?.outerTiles || []), ...(gs.map?.fence || [])]) {
-    if (t?.contentId !== 'facility_starfruit') continue;
-    const q = refXY(gs, gs.map.fence?.includes(t) ? { kind: 'fence', fenceIndex: gs.map.fence.indexOf(t) } : t.idx);
+  for (const { ref: r, tile } of contentEntries(gs)) {
+    if (tile?.contentId !== 'facility_starfruit') continue;
+    const q = refXY(gs, r);
     if (!q) continue;
     if (Math.floor(q.y) === Math.floor(p.y)) row += 1;
     if (Math.floor(q.x) === Math.floor(p.x)) col += 1;
@@ -143,28 +143,18 @@ export const FIELD_TRAIT_PROVENANCE = {
 
   facility_tulip: {
     mods: [
-      // 泡沫与「简单！」修改同一条波动特性：数值 vs 节点。
-      // 两书同持时合并为一条（节点=每回合、区间=-9~+18），由下面「简单！」那条统一产出。
+      // 泡沫只改波动数值，节点仍是【每一日开始时】。
       {
         grimoire: 'grimoire_bubble',
         op: 'replace',
         match: '【每一日开始时】',
-        line: (gs) => (ownsBook(gs, 'grimoire_tulip_simple') ? null : '【每一日开始时】价值随机 -9~+18'),
+        line: '【每一日开始时】价值随机 -11~+18',
       },
-      // 简单！把日初节点换成回合节点；祝福文案以物品库原文为准，不在代码里另拼
-      {
-        grimoire: 'grimoire_tulip_simple',
-        op: 'replace',
-        match: '【每一日开始时】',
-        line: (gs) => (ownsBook(gs, 'grimoire_bubble')
-          ? '【每回合开始时】价值随机 -9~+18'
-          : '【每回合开始时】价值随机 -4~+9'),
-      },
-      // 泡沫后三段合为一条常态特性；被【压制】时随该特性一起失效
+      // 泡沫后两段合为一条常态特性；被【压制】时随该特性一起失效
       {
         grimoire: 'grimoire_bubble',
         op: 'add',
-        line: '价值可以为负：为负时采摘或拆除扣除对应价值的金币；|价值| > 50 时采摘或拆除价值 ×1.5；价值 < -100 时强制拆除',
+        line: '价值可以为负：为负时采摘或拆除扣除对应价值的金币；价值 < -100 时强制拆除',
       },
       {
         grimoire: 'grimoire_tulip_simple',
@@ -193,7 +183,7 @@ export const FIELD_TRAIT_PROVENANCE = {
     mods: [
       {
         grimoire: 'grimoire_pea_shooter', op: 'replace', match: '【使用技能时】',
-        line: '【使用技能时】储存豌豆 ×1，并沿直线发射一个豌豆，对碰撞到首名敌人造成 10 点草元素伤害（至多储存 10，每 2 回合限 1 次）',
+        line: '【使用技能时】储存豌豆 ×1（至多储存 10，每 2 回合限 1 次），并沿直线发射一个豌豆，对碰撞到首名敌人造成 10 点草元素伤害',
       },
     ],
   },
@@ -216,7 +206,6 @@ export const FIELD_TRAIT_PROVENANCE = {
         grimoire: 'grimoire_blessed_birth', op: 'replace', match: '【受祝福时】', eternal: true,
         line: '【受祝福时】储存的幽怜草价值 +16（同一日内多次受祝福有衰减），解除本地块以及角色的所有普通 debuff。本特性永远不会失效',
       },
-      { grimoire: 'grimoire_rainbow_future', op: 'add', line: '2 格距离内的我方单位获得相当于 0.5% × 幽怜草当前价值的水、草、冰、风元素伤害加成（至多 60%）' },
     ],
   },
 
@@ -243,7 +232,6 @@ export const FIELD_TRAIT_PROVENANCE = {
   facility_pumpkin: {
     mods: [
       { grimoire: 'grimoire_steady_pumpkin', op: 'add', line: '【进入时】角色获得 6 点护盾（每块每回合限 1 次；护盾可叠加）' },
-      { grimoire: 'grimoire_happy_pumpkin', op: 'add', line: '南瓜田块及其相邻的田块免疫 debuff' },
       { grimoire: 'grimoire_fool', op: 'add', line: '【放置时】有 5% 概率变为呆瓜田块。呆瓜的所需成长值为 300，价值是南瓜价值的 1000%' },
     ],
   },
@@ -251,7 +239,6 @@ export const FIELD_TRAIT_PROVENANCE = {
   facility_fool: {
     mods: [
       { grimoire: 'grimoire_steady_pumpkin', op: 'add', line: '【进入时】角色获得 6 点护盾（每块每回合限 1 次；护盾可叠加）' },
-      { grimoire: 'grimoire_happy_pumpkin', op: 'add', line: '南瓜田块及其相邻的田块免疫 debuff' },
     ],
   },
 

@@ -28,6 +28,7 @@ import { LinkSkillSystem } from './LinkSkillSystem.js';
 import { syncTalentVehicles } from './VehicleSystem.js';
 import { getRealtimeClock } from './RealtimeClock.js';
 import { canMoveNow, markMoved, resetMoveCooldown } from './MoveCooldown.js';
+import { initInitialInventoryEffects } from './PassiveItemSystem.js';
 
 /** 初始小麦田放置的格 idx（Phase 1 演示用） */
 const INITIAL_WHEAT_TILE_IDX = 2; // 右上位置
@@ -242,6 +243,8 @@ export class GameDirector {
     for (const it of INITIAL_ITEMS) {
       InventorySystem.addItem(this.gs, it.id, it.qty);
     }
+    // 初始测试背包/起始背包是直接写入数组的，补结算一次性被动（会员卡/回忆录等）
+    initInitialInventoryEffects(this.gs);
     devLog.info('[GameDirector] 初始化背包物品 ✓');
 
     // 6.5 新开局演示生物：3 只随机史莱姆（§18.9）

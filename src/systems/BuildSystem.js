@@ -326,6 +326,8 @@ export function placeContent(gs, refOrIdx, contentId) {
   const _keep = {};
   if (typeof _prevCs.suppressUntilDay === 'number') _keep.suppressUntilDay = _prevCs.suppressUntilDay;
   if (typeof _prevCs.suppressTurns === 'number') _keep.suppressTurns = _prevCs.suppressTurns;
+  if (_prevCs.suppressSource) _keep.suppressSource = _prevCs.suppressSource;
+  if (typeof _prevCs.suppressReleaseUntilDay === 'number') _keep.suppressReleaseUntilDay = _prevCs.suppressReleaseUntilDay;
   tile.contentState = _keep;
 
   // ── 放置新内容 ──

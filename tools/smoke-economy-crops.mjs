@@ -232,11 +232,11 @@ head('2. 郁金香：内部真实值 / 显示夹 0 / 结算夹 0');
 {
   check(TulipSystem.TULIP_FORCE_REMOVE_THRESHOLD === -100, '强制拆除阈值 -100');
 
-  // ×1.5 判定读真实值（不是显示值），且只在持有《泡沫》时生效
+  // 结算不再执行 ×1.5：按真实值四舍五入
   reset();
   give(TulipSystem.GRIMOIRE_BUBBLE);
-  check(TulipSystem.settleTulipValue(gs, 60) === 90, '持泡沫：真实值 60 → 结算 90');
-  check(TulipSystem.settleTulipValue(gs, -60) === -90, '持泡沫：真实值 -60 → 结算 -90');
+  check(TulipSystem.settleTulipValue(gs, 60) === 60, '持泡沫：真实值 60 → 结算 60（不再 ×1.5）');
+  check(TulipSystem.settleTulipValue(gs, -60) === -60, '持泡沫：真实值 -60 → 结算 -60（不再 ×1.5）');
 
   // 显示：无《泡沫》夹 0；有《泡沫》显示真实负值
   reset();

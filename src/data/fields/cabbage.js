@@ -8,11 +8,11 @@
 
 import { HookDispatcher } from '../../core/HookDispatcher.js';
 import { devLog } from '../../core/Logger.js';
-import { refXY, tileRefKey } from '../../core/TileAccess.js';
+import { tileRefKey } from '../../core/TileAccess.js';
+import { FACTION, factionOf, isHostileTo } from '../../data/factions.js';
 import * as InventorySystem from '../../systems/InventorySystem.js';
-import { CombatSystem } from '../../systems/CombatSystem.js';
-import { PendingDeathQueue } from '../../systems/PendingDeathQueue.js';
 import { produce } from '../../systems/ProduceSystem.js';
+import { spawnCabbage, nearestEnemy } from '../../systems/ProjectileSystem.js';
 import { getCreatureDef } from '../creatures.js';
 import { defineField, eachOwnTile, flagKey, getTile, registerSelfHook, stateOf, toast } from './fieldKit.js';
 
@@ -22,15 +22,11 @@ export const CabbageField = defineField({
   value: 4,
 
   register() {
+    // 卷心菜是追踪抛物线投射物：命中时统一走 ProjectileSystem.hitCabbage，
+    // 从而让【逐层剥开】【招财白菜】与来源田块的元素伤害加成都对基础投掷生效。
     const throwCabbage = (gs, fromRef, target) => {
-      CombatSystem.applyElementalDamageToCreature(gs, target, 20, 'grass', { source: 'facility_cabbage' });
-      // 地块伤害不经过技能批次 → 击杀需要在此立即入队并 flush（掉落 / 图鉴 / 天赋回调一致）
-      if (target.hp <= 0) {
-        const deaths = new PendingDeathQueue(gs);
-        deaths.markDead(target);
-        deaths.flush();
-      }
-      toast(`🥬 卷心菜投向 ${getCreatureDef(target.kind)?.name || '敌人'} → 20 草元素伤害`, 1600);
+      spawnCabbage(gs, fromRef, target);
+      toast(`🥬 卷心菜投向 ${getCreatureDef(target.kind)?.name || '敌人'}`, 1400);
       devLog.info('[cabbage] throw →', target.kind, 'from tile',
         typeof fromRef === 'number' ? fromRef : tileRefKey(fromRef));
     };
@@ -45,7 +41,8 @@ export const CabbageField = defineField({
         produce(gs, { ref, itemId: 'item_cabbage', qty: 2 });
         toast('🥬 每日 +2 卷心菜', 1500);
 
-        const enemies = gs.creatures.filter(c => c.category !== 'friendly' && c.hp > 0);
+        const enemies = (gs.creatures || []).filter(c => c && c.hp > 0 && !c.dead && !c.housed
+          && isHostileTo(FACTION.PARTY, factionOf(c)));
         const blessedThrow = !!stateOf(tile).cabbageAllThrowNext;
         if (blessedThrow) {
           // 祝福：对所有敌人分别投掷一个，不消耗背包
@@ -61,14 +58,8 @@ export const CabbageField = defineField({
         // 2) 非祝福：背包里有卷心菜才投（没有则不投、不消耗）
         if (InventorySystem.countItem(gs, 'item_cabbage') < 1) return;
         if (enemies.length === 0) return;
-        // 最近敌人：以本块位置为基准（生物在 (col+1, row+1)）
-        const txy = refXY(gs, ref);
-        let nearest = null;
-        let bestD = Infinity;
-        for (const c of enemies) {
-          const d = Math.hypot(c.fenceCol + 1 - txy.x, c.fenceRow + 1 - txy.y);
-          if (d < bestD) { bestD = d; nearest = c; }
-        }
+        // 最近敌人：按真实坐标距离（与投射物追踪口径一致）
+        const nearest = nearestEnemy(gs, ref);
         if (!nearest) return;
         InventorySystem.removeItem(gs, 'item_cabbage', 1);
         throwCabbage(gs, ref, nearest);

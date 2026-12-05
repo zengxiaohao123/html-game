@@ -53,12 +53,14 @@ export function tickAlcoholAddiction(gs, { acquired = false } = {}) {
       target: gs.player,
       gs,
       duration: 99,
-      params: { stacks: 0, soberDays: 0, lastDrinkDay: 0, remainingSoberDays: ALCOHOL_SOBER_DAYS },
+      // displayTurns = null：UI 只显示「（剩余 X 天）」，不显示内部的 99 回合计时
+      params: { stacks: 0, soberDays: 0, lastDrinkDay: 0, remainingSoberDays: ALCOHOL_SOBER_DAYS, displayTurns: null },
     });
     b = playerBuffs(gs).find((x) => x.id === ALCOHOL_DEBUFF);
   }
   if (!b) return;
   const p = b.params || (b.params = {});
+  p.displayTurns = null; // 只展示天数，不展示 99 回合
   if (acquired) return; // 获得当天不额外叠层
   // 连续 14 天不喝酒 → 消除（喝酒当天由 drinkAlcohol 重置，次日起每天 +1）
   p.soberDays = Math.min(ALCOHOL_SOBER_DAYS, (Number(p.soberDays) || 0) + 1);

@@ -293,10 +293,11 @@ head('6. 啤酒花：邻水常规 1 + 额外 2 = 3；【产出时】独立于水
   grantProduceBonus(at(ANCHOR), gs.day); // 模拟向日葵授予的【产出时】
   check(hasProduceBonus(gs, ANCHOR), '邻水 + 【产出时】同时生效');
   const before = at(ANCHOR).contentState.hopsStored;
+  const hopsTile = at(ANCHOR);
   Random.chance = () => false;
   const n1 = produce(gs, {
     ref: ANCHOR, itemId: 'item_hops', qty: 1, channel: 'store',
-    apply: (k) => addHopsStored(at(ANCHOR), k),
+    apply: (k) => addHopsStored(gs, hopsTile, k),
   });
   check(n1 === 4 && at(ANCHOR).contentState.hopsStored === before + 4, '1 基础 + 2 水面 + 1 产出时 = 4', n1);
   // 水面 +2 只作用于啤酒花本体：向日葵递归产出不能继承这 +2
@@ -305,7 +306,7 @@ head('6. 啤酒花：邻水常规 1 + 额外 2 = 3；【产出时】独立于水
   Random.chance = () => { chanceCalls += 1; return chanceCalls === 1; }; // 只让第一次 10% 命中
   produce(gs, {
     ref: ANCHOR, itemId: 'item_hops', qty: 1, channel: 'store',
-    apply: (k) => addHopsStored(at(ANCHOR), k),
+    apply: (k) => addHopsStored(gs, hopsTile, k),
   });
   check(count('item_sunflower') === sunBefore + 2,
     '向日葵递归不继承水面 +2（基础 1 + 产出时 1 = 2，而非 ×3）', count('item_sunflower') - sunBefore);
@@ -315,7 +316,7 @@ head('6. 啤酒花：邻水常规 1 + 额外 2 = 3；【产出时】独立于水
   check(hasProduceBonus(gs, ANCHOR), '移除水面后向日葵【产出时】仍生效（不再被水面门控）');
   const n2 = produce(gs, {
     ref: ANCHOR, itemId: 'item_hops', qty: 1, channel: 'store',
-    apply: (k) => addHopsStored(at(ANCHOR), k),
+    apply: (k) => addHopsStored(gs, hopsTile, k),
   });
   check(n2 === 2, '无水面：常规 1 + 产出时 1 = 2', n2);
   const beforePass = at(ANCHOR).contentState.hopsStored;
@@ -883,18 +884,20 @@ head('15. 随机池补向日葵 / 野生种子放置即抽池 / 艾草新特性'
   const isolatedGold = fieldContentRows(gs, 'facility_wheat', { ref: 999 }).find((r) => r.text.includes('【经过时】'));
   check(!isolatedGold, '不在 ≥3 相连簇内的田块：不发放黄金浪特性', isolatedGold);
 
-  // 郁金香两本魔导书：修改同一条波动特性的数值与节点 → 只显示一条合并特性
+  // 郁金香两本魔导书：泡沫改日初区间数值；简单！只提供叠放，不再改节点
   InventorySystem.addItem(gs, 'grimoire_bubble', 1);
   InventorySystem.addItem(gs, 'grimoire_tulip_simple', 1);
   const tulipRows = fieldContentRows(gs, 'facility_tulip').filter((r) => r.text.includes('价值随机'));
-  check(tulipRows.length === 1 && tulipRows[0].text === '【每回合开始时】价值随机 -9~+18',
-    '郁金香两书同持：合并为一条【每回合开始时】-9~+18', tulipRows);
-  check(tulipRows[0]?.rarity === 3, '合并特性底色取最高 R3', tulipRows[0]);
+  check(tulipRows.length === 1 && tulipRows[0].text === '【每一日开始时】价值随机 -11~+18',
+    '郁金香两书同持：日初一条 -11~+18，不再改成每回合', tulipRows);
+  check(tulipRows[0]?.rarity === 3, '泡沫特性底色 R3', tulipRows[0]);
   const blessRow = fieldContentRows(gs, 'facility_tulip').find((r) => r.text.includes('【受祝福时】'));
   check(blessRow?.text.includes('【受祝福时】立即使价值波动 2 次') && !blessRow?.text.includes('触发 2 次'),
     '祝福描述取自物品库原文：立即使价值波动 2 次', blessRow);
   const bubblePassive = fieldContentRows(gs, 'facility_tulip').filter((r) => r.text.startsWith('价值可以为负'));
-  check(bubblePassive.length === 1, '泡沫后三段合并为一条常态特性', bubblePassive);
+  check(bubblePassive.length === 1, '泡沫负价值 / 强制拆除合并为一条常态特性', bubblePassive);
+  const simpleStack = fieldContentRows(gs, 'facility_tulip').filter((r) => r.text.includes('叠放新的郁金香'));
+  check(simpleStack.length === 1, '简单！只保留叠放特性', simpleStack);
 }
 
 // ════════════════════════════════════════════════════════════
@@ -987,10 +990,11 @@ head('17. 产出事件粒度：+1 是同一次事件的加量，10% 每事件只
   at(ANCHOR).contentState.hopsStored = 0;
   grantProduceBonus(at(ANCHOR), gs.day);
   rolls = 0;
+  const hopsTile2 = at(ANCHOR);
   Random.chance = () => { rolls += 1; return false; };
   const n = produce(gs, {
     ref: ANCHOR, itemId: 'item_hops', qty: 3, channel: 'store',
-    apply: (k) => addHopsStored(at(ANCHOR), k),
+    apply: (k) => addHopsStored(gs, hopsTile2, k),
   });
   check(n === 4 && at(ANCHOR).contentState.hopsStored === 4,
     '一次产出 3 + 产出时 1 = 4（+1 按事件加 1 次，不按件数放大）', n);

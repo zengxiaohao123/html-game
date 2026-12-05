@@ -16,7 +16,6 @@ import { getTile, contentEntries, playerRef, refsEqual, isFenceRef } from '../co
 import { ITEMS } from '../data/items.js';
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
-import { isSuppressed } from './SuppressSystem.js';
 import { takeStoredToBag } from './ProduceSystem.js';
 import { syncPumpkin } from './PassiveItemSystem.js';
 import { syncBlueBreath } from './BlueBreathSystem.js';
@@ -278,24 +277,36 @@ export function isStorageFull(gs, ref) {
   return totalStored(gs, ref) >= cap;
 }
 
-/** 查看规则：进入时 = 站在该格期间；压制时一律不可查看 */
+/**
+ * 查看规则：任何储存类设施 / 田块都可随时打开查看，不再受站位或【压制】限制。
+ * （用户 2026-12-05 裁定：查看不设限制，取走时才校验是否合法）
+ */
 export function canViewStorage(gs, ref) {
   const tile = getTile(gs, ref);
-  const meta = storageMetaOf(tile?.contentId);
-  if (!tile || !meta) return false;
-  if (isSuppressed(gs, ref)) return false;
-  if (meta.viewRule === 'anytime') return true;
-  return refsEqual(playerRef(gs), ref);
+  return !!tile && !!storageMetaOf(tile.contentId);
 }
 
-/** 该储存箱当前是否允许取走（草莓未满时禁用全部取走） */
+/** 该储存箱当前是否允许取走（站位 / 草莓满仓等合法性在点击取走时校验） */
 export function canTakeStorage(gs, ref) {
   const tile = getTile(gs, ref);
   const meta = storageMetaOf(tile?.contentId);
   if (!tile || !meta) return false;
-  if (!canViewStorage(gs, ref)) return false;
+  if (meta.viewRule !== 'anytime' && !refsEqual(playerRef(gs), ref)) return false;
   if (meta.takeRule === 'full') return isStorageFull(gs, ref);
   return true;
+}
+
+/** 取走被拒绝时给出明确反馈（打开窗口时不再拦截） */
+function notifyTakeBlocked(gs, ref) {
+  const tile = getTile(gs, ref);
+  const meta = storageMetaOf(tile?.contentId);
+  let text = '该储存箱暂时无法取走';
+  if (meta && meta.viewRule !== 'anytime' && !refsEqual(playerRef(gs), ref)) {
+    text = '需要站在该田块上才能取走';
+  } else if (meta?.takeRule === 'full' && !isStorageFull(gs, ref)) {
+    text = '储存未满，暂时无法取走';
+  }
+  EventBus.emit(GE.TOAST_SHOW, { text, duration: 1800 });
 }
 
 /** 单个条目的可叠放上限：遵循物品本身规则（此处默认 99） */
@@ -338,6 +349,7 @@ export function takeModeOf(gs, ref, entry) {
   if (meta?.takeRule === 'full' && entry.itemId === 'item_strawberry') {
     return isStorageFull(gs, ref) ? 'allOnly' : 'none';
   }
+  // 站位等合法性不在这里禁用：点击取走时由 takeEntry 统一提示
   return 'normal';
 }
 
@@ -353,6 +365,8 @@ export function takeEntry(gs, ref, entry, qty) {
   if (!entry || !canViewStorage(gs, ref)) return 0;
   const tile = getTile(gs, ref);
   if (!tile) return 0;
+  // 合法取走检查：玩家点击储存箱物品 / 一键取走时才判定
+  if (!canTakeStorage(gs, ref)) { notifyTakeBlocked(gs, ref); return 0; }
   const meta = storageMetaOf(tile.contentId);
 
   let n = Math.max(0, Math.floor(Number(qty) || 0));
@@ -474,6 +488,7 @@ export function takeEntry(gs, ref, entry, qty) {
 /** 一键取走：始终可点击，按规则逐项尝试；规则不允许的条目不会被取走 */
 export function takeAll(gs, ref) {
   if (!canViewStorage(gs, ref)) return 0;
+  if (!canTakeStorage(gs, ref)) { notifyTakeBlocked(gs, ref); return 0; }
   const entries = getEntries(gs, ref);
   let total = 0;
   for (const e of entries) {

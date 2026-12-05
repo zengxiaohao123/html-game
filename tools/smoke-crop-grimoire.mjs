@@ -6,7 +6,7 @@
 //   3) 土豆地雷：上限 5、5 回合探出、敌对触发、友善不触发
 //   4) 爆炸范围：友善生物在半径内不吃伤害 / 不晕眩，敌对生物正常受伤 + 晕眩
 //   5) 易伤：受击方属性，地雷伤害同样生效；同名取最高，最后统一 floor
-//   6) 泡沫 / 简单！：波动区间、叠放倍率、×1.5 结算（读真实值）、负价值扣金币、强制拆除（读显示值）
+//   6) 泡沫 / 简单！：日初波动区间、叠放倍率、负价值扣金币、强制拆除（读显示值）
 //   7) 经济上行：追溯抬高「初始价值」基线，但不改当前价值；叠放增量按新基线
 // 用法：node tools/smoke-crop-grimoire.mjs
 
@@ -318,7 +318,7 @@ head('6. 郁金香价值体系：波动 / 叠放 / 结算 / 负价值 / 强制�
   TulipSystem.initTulipTile(gs, tile(0));
   check(TulipSystem.tulipValue(tile(0)) === 3, '初始价值 3', TulipSystem.tulipValue(tile(0)));
 
-  // 泡沫：日初 -9~+18（Math.random 固定到上界，randInt 上限开区间）
+  // 泡沫：日初 -11~+18（Math.random 固定到上界，randInt 上限开区间）
   give(BUBBLE);
   const realRandom = Math.random;
   Math.random = () => 0.999;
@@ -326,7 +326,7 @@ head('6. 郁金香价值体系：波动 / 叠放 / 结算 / 负价值 / 强制�
   Math.random = realRandom;
   check(TulipSystem.tulipValue(tile(0)) === 3 + 18, '泡沫日初波动 +18', TulipSystem.tulipValue(tile(0)));
 
-  // 简单！：回合 -4~+9，且叠放层数翻倍波动；叠放价值 += 初始值
+  // 简单！：只叠放，不改波动节点；叠放层数放大日初波动
   reset();
   put(0, TULIP);
   give(SIMPLE);
@@ -335,11 +335,11 @@ head('6. 郁金香价值体系：波动 / 叠放 / 结算 / 负价值 / 强制�
   const st = TulipSystem.stackTulip(gs, tile(0));
   check(st.value === 6 && st.stacks === 1, '叠放：价值 +3 → 6，层数 1', st);
   Math.random = () => 0.999;
-  TulipSystem.applyTulipFluctuation(gs, tile(0), 'turn');
+  TulipSystem.applyTulipFluctuation(gs, tile(0), 'daily');
   Math.random = realRandom;
-  check(TulipSystem.tulipValue(tile(0)) === 6 + 9 * 2, '回合波动 +9 × 2 倍 = +18 → 24', TulipSystem.tulipValue(tile(0)));
+  check(TulipSystem.tulipValue(tile(0)) === 6 + 10 * 2, '日初波动 +10 × 2 倍 = +20 → 26', TulipSystem.tulipValue(tile(0)));
 
-  // 两书同持：节点=每回合、区间=-9~+18；日初不再波动
+  // 两书同持：仍只有日初一个节点，区间取泡沫的 -11~+18
   reset();
   put(0, TULIP);
   give(BUBBLE);
@@ -347,12 +347,10 @@ head('6. 郁金香价值体系：波动 / 叠放 / 结算 / 负价值 / 强制�
   TulipSystem.initTulipTile(gs, tile(0));
   Math.random = () => 0.999;
   TulipSystem.applyTulipFluctuation(gs, tile(0), 'daily');
-  check(TulipSystem.tulipValue(tile(0)) === 3, '两书同持：日初不再波动', TulipSystem.tulipValue(tile(0)));
-  TulipSystem.applyTulipFluctuation(gs, tile(0), 'turn');
   Math.random = realRandom;
-  check(TulipSystem.tulipValue(tile(0)) === 3 + 18, '两书同持：回合波动取泡沫区间 +18', TulipSystem.tulipValue(tile(0)));
+  check(TulipSystem.tulipValue(tile(0)) === 3 + 18, '两书同持：日初波动取泡沫区间 +18', TulipSystem.tulipValue(tile(0)));
 
-  // 受祝福：2 次各自独立掷点（-9 与 +18），不是同一次结果 ×2
+  // 受祝福：2 次各自独立掷点（-11 与 +18），不是同一次结果 ×2
   reset();
   put(0, TULIP);
   give(BUBBLE);
@@ -362,13 +360,13 @@ head('6. 郁金香价值体系：波动 / 叠放 / 结算 / 负价值 / 强制�
   Math.random = () => (seq.length ? seq.shift() : 0.5);
   TulipSystem.applyTulipFluctuation(gs, tile(0), 'bless');
   Math.random = realRandom;
-  check(TulipSystem.tulipValue(tile(0)) === 3 - 9 + 18, '祝福 2 次独立掷点：-9 与 +18 → 12', TulipSystem.tulipValue(tile(0)));
+  check(TulipSystem.tulipValue(tile(0)) === 3 - 11 + 18, '祝福 2 次独立掷点：-11 与 +18 → 10', TulipSystem.tulipValue(tile(0)));
 
-  // 结算 ×1.5：>50 floor；< -50 用 -ceil（只在持有《泡沫》时生效）
+  // 结算不再 ×1.5：按真实值四舍五入
   give(BUBBLE);
-  check(TulipSystem.settleTulipValue(gs, 51) === 76, '51 × 1.5 = 76.5 → floor 76', TulipSystem.settleTulipValue(gs, 51));
-  check(TulipSystem.settleTulipValue(gs, -51) === -77, '-51 × 1.5 → -ceil(76.5) = -77', TulipSystem.settleTulipValue(gs, -51));
-  check(TulipSystem.settleTulipValue(gs, 50) === 50, '50 不触发 ×1.5', TulipSystem.settleTulipValue(gs, 50));
+  check(TulipSystem.settleTulipValue(gs, 51) === 51, '51 直接结算为 51（不再 ×1.5）', TulipSystem.settleTulipValue(gs, 51));
+  check(TulipSystem.settleTulipValue(gs, -51) === -51, '-51 直接结算为 -51（不再 ×1.5）', TulipSystem.settleTulipValue(gs, -51));
+  check(TulipSystem.settleTulipValue(gs, 50) === 50, '50 直接结算为 50', TulipSystem.settleTulipValue(gs, 50));
 
   // 三日示例（任务 2 关键断言）：内部真实值累加，无《泡沫》时显示/结算夹 0，但绝不在中途把内部值夹 0
   reset();

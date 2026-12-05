@@ -1,19 +1,16 @@
 // src/systems/TulipSystem.js
 // 郁金香价值体系（魔导书 batch：泡沫 / 郁金香，简单！/ 经济上行）
 //
-// 口径（2026-11-22 用户十条答复）：
+// 口径（2026-12-05 第二批返工）：
 //   · 初始价值：物品库 note「郁金香初始价格为 3」→ 3；经济上行再 +6 → 9；
-//   · 泡沫与简单！修改的是同一条波动特性的两部分，只显示一条特性：
-//       - 泡沫改数值：-9~+18；
-//       - 简单！改节点：日初 → 每回合；
-//       - 两书同持：节点=每回合、区间=-9~+18；
-//   · 波动：未持书【每一日开始时】-4~+10；只持简单！【每回合开始时】-4~+9；
-//     只持泡沫【每一日开始时】-9~+18；
+//   · 泡沫只改波动数值：仍为【每一日开始时】，区间 -11~+18（允许负价值真实结算）；
+//   · 简单！不再改波动节点，只提供叠放：日初波动始终是唯一波动节点；
+//   · 波动：未持泡沫【每一日开始时】-4~+10；持泡沫【每一日开始时】-11~+18；
 //   · 叠放（简单！）：价值 += 初始价值（3 / 经济上行 9），每次叠放都加，无上限；
 //     波动结果 ×(1 + 叠放层数)，同格共用一次随机，不出现层间不同数值；
 //   · 【受祝福时】立即使价值波动 2 次，两次各自独立掷点，每次结果再乘叠放倍率；
-//   · 结算：持《泡沫》时 |价值| > 50 → ×1.5（正向下取整 / 负向上取整为负债）；
-//     不持《泡沫》时不做 ×1.5，且对外显示 / 采摘结算夹 0（不扣金币）；
+//   · 结算：持《泡沫》时按真实价值结算（负价值扣金币）；
+//     不持《泡沫》时对外显示 / 采摘结算夹 0（不扣金币）；
 //   · 内部价值永远按真实数值累加（波动 / 叠放 / 经济上行都在真实值上加减），不会中途夹 0；
 //   · 价值 < -100（读显示值，严格小于）时强制拆除；拆除不结算金币、不产出。
 //     没有《泡沫》时显示值恒为 max(0, 内部值) ≥ 0 → 永远不会触发强制拆除。
@@ -30,7 +27,6 @@ export const TULIP_ID = 'facility_tulip';
 export const TULIP_BASE_INITIAL = 3;
 export const TULIP_ECONOMY_BONUS = 6;
 export const TULIP_FORCE_REMOVE_THRESHOLD = -100;
-export const TULIP_HIGH_THRESHOLD = 50;
 
 export const GRIMOIRE_BUBBLE = 'grimoire_bubble';
 export const GRIMOIRE_TULIP_SIMPLE = 'grimoire_tulip_simple';
@@ -103,31 +99,24 @@ export function stackTulip(gs, tile) {
 }
 
 /**
- * 当前波动区间：[min, max]；返回 null 表示该时点不波动。
- * 泡沫只改数值，简单！只改节点：
- *   未持书 → 日初 -4~+10
- *   只持简单！ → 回合 -4~+9
- *   只持泡沫 → 日初 -9~+18
- *   两书同持 → 回合 -9~+18
+ * 当前波动区间：[min, max]。
+ * 泡沫只改数值，不改变【每一日开始时】这个节点；简单！只提供叠放。
+ *   未持泡沫 → 日初 -4~+10
+ *   持泡沫   → 日初 -11~+18
  */
-function fluctuationRange(gs, mode) {
-  if (mode === 'turn' && !hasTulipSimple(gs)) return null;
-  if (mode === 'daily' && hasTulipSimple(gs)) return null;
-  if (hasBubble(gs)) return [-9, 18];
-  if (hasTulipSimple(gs)) return [-4, 9];
-  return [-4, 10];
+function fluctuationRange(gs) {
+  return hasBubble(gs) ? [-11, 18] : [-4, 10];
 }
 
 /**
  * 应用一次波动（bless 模式一次调用 = 2 次独立波动）。
- * mode: 'daily' | 'turn' | 'bless'
+ * mode: 'daily' | 'bless'
  * @param {number|object} [ref] 地块 ref（外圈 idx / fence ref），仅用于事件载荷
  * @returns {number} 波动后的价值
  */
 export function applyTulipFluctuation(gs, tile, mode = 'daily', ref = null) {
   if (!tile) return 0;
-  const range = fluctuationRange(gs, mode);
-  if (!range) return tulipValue(tile); // 该时点不波动（节点被另一本书替换）
+  const range = fluctuationRange(gs);
 
   const cs = tile.contentState || (tile.contentState = {});
   const times = mode === 'bless' ? 2 : 1;
@@ -165,13 +154,9 @@ export function maybeForceRemoveTulip(gs, tile, ref = null) {
   return true;
 }
 
-/** 结算价值：持《泡沫》（且未被压制）时 |价值| > 50 → ×1.5 */
+/** 结算价值：真实价值四舍五入（是否允许负值由调用方按《泡沫》判定） */
 export function settleTulipValue(gs, raw, ref = null) {
-  let v = Math.round(Number(raw) || 0);
-  if (!bubbleActive(gs, ref)) return v;
-  if (v > TULIP_HIGH_THRESHOLD) v = Math.floor(v * 1.5);
-  else if (v < -TULIP_HIGH_THRESHOLD) v = -Math.ceil(Math.abs(v) * 1.5);
-  return v;
+  return Math.round(Number(raw) || 0);
 }
 
 /**
@@ -184,7 +169,7 @@ export function tulipDisplayValue(gs, tile, ref = null) {
 }
 
 /**
- * 实际结算值：先按真实值算 ×1.5，再按是否拥有《泡沫》决定负值是否生效。
+ * 实际结算值：按真实值结算，再按是否拥有《泡沫》决定负值是否生效。
  * 没有《泡沫》→ max(0, settled)；有《泡沫》→ 真实 settled（可为负）。
  */
 export function tulipSettleValue(gs, tile, ref = null) {

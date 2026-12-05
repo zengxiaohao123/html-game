@@ -147,6 +147,7 @@ export class InventoryPanel {
     this.currentQty = 1;
     this.maxQty = 1;
     this._reRender();
+    if (this.listEl) this.listEl.scrollTop = 0;
   }
 
   hide() {
@@ -168,13 +169,17 @@ export class InventoryPanel {
     this.currentQty = 1;
     this.maxQty = 1;
     this._reRender();
+    if (this.listEl) this.listEl.scrollTop = 0;
   }
 
   _reRender() {
+    // 点击物品查看详情会重建列表；保留滚动位置，避免背包页面向回跳
+    const keptScroll = this.listEl ? this.listEl.scrollTop : 0;
     this._renderList();
     this._renderDetail();
     this._renderActionZone();
     this._renderOutbox();
+    if (this.listEl) this.listEl.scrollTop = keptScroll;
   }
 
   // ─────────────────────── 左：背包大网格（固定高度，空槽也渲染） ───────────────────────

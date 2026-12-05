@@ -196,17 +196,15 @@ export const GRIMOIRES = {
     name: '泡沫',
     emoji: '📖',
     description: ITEMS.grimoire_bubble.description,
-    triggerCondition: 'onDailyStart',        // 【每一日开始时】价值波动 -9~+18
+    triggerCondition: 'onDailyStart',        // 【每一日开始时】价值波动 -11~+18
     effectType: 'tulip_value_volatility',
     effectParams: {
       facilityId: 'facility_tulip',
       mode: 'daily',
-      deltaMin: -9,
+      deltaMin: -11,
       deltaMax: 18,
       allowNegative: true,                    // 价值可为负
       negativePickup: 'deduct_gold',          // 负价值采摘/拆除扣金币（允许负数金币）
-      highLowMultiplier: 1.5,                 // |价值|>50 时采摘/拆除结算 ×1.5
-      highLowThreshold: 50,
       forceRemoveBelow: -100,                 // 价值 < -100 强制拆除
       unique: true,
     },
@@ -218,17 +216,13 @@ export const GRIMOIRES = {
     name: '郁金香，简单！',
     emoji: '📖',
     description: ITEMS.grimoire_tulip_simple.description,
-    triggerCondition: 'onTurnStart',         // 【每回合开始时】价值波动 -4~+9
-    effectType: 'tulip_value_volatility',
+    triggerCondition: 'passive_tulip_stacking', // 常驻：允许在郁金香田块上叠放
+    effectType: 'tulip_stacking',
     effectParams: {
       facilityId: 'facility_tulip',
-      mode: 'turn',
-      deltaMin: -4,
-      deltaMax: 9,
       allowStacking: true,                    // 可叠放新郁金香田块
       stackValue: 'initial_value',            // 当前价值 += 初始价值（3 / 经济上行 9）
       stackVolatilityMultiplierPerStack: 1,    // 此后波动效果 +1 倍 / 层
-      precedenceOver: ['grimoire_bubble'],    // 与泡沫同时拥有时以本魔导书为准
       unique: true,
     },
   },

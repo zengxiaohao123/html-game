@@ -46,8 +46,11 @@ function syncSunflowerHelp(gs) {
   // 【助力】是地块 buff（魔导书直接效果），不因地块被【压制】而消失
   const active = hasBook(gs, 'grimoire_believe')
     && tile?.contentState?.helpBuffDay === gs.day;
+  const before = Number(gs.player.atk) || 0;
   if (active) setStatBonus(gs.player, STAT_BONUS.HELP, { atkPct: 0.45 });
   else clearStatBonus(gs.player, STAT_BONUS.HELP);
+  // 站上/离开地块的当次就刷新 HUD，不能等到下一次移动才看到加成
+  if ((Number(gs.player.atk) || 0) !== before) EventBus.emit(GE.STAT_CHANGE);
 }
 
 function syncViolet(gs) {
@@ -62,7 +65,8 @@ function syncViolet(gs) {
         // 全元素抗性 -30%（含物理）；按百分比乘区计算，每种元素分别结算
         resistanceMod: { element: 'all', mult: 0.7 },
       });
-      setStatBonus(c, STAT_BONUS.VIOLET, { speedMult: 2, atkPct: -0.3 });
+      // 速度 -50%：速度按「每格耗时 ÷ speedMult」计算，因此减速要用 0.5
+      setStatBonus(c, STAT_BONUS.VIOLET, { speedMult: 0.5, atkPct: -0.3 });
     } else {
       AuraSystem.removeAuraBuffsFromUnit(gs, c, AURA_VIOLET);
       clearStatBonus(c, STAT_BONUS.VIOLET);

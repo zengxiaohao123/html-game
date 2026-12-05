@@ -322,7 +322,8 @@ export class TopBar {
     const full = r >= 1 && shield > 0;
 
     if (this.hpBar) this.hpBar.classList.toggle('has-shield', full);
-    if (this.hpShieldIcon) this.hpShieldIcon.style.display = shield > 0 ? '' : 'none';
+    // 盾牌图标只在「满血有盾」时出现；非满血时用右侧空白槽位里的白色护盾条表示
+    if (this.hpShieldIcon) this.hpShieldIcon.style.display = full ? '' : 'none';
 
     const segFill = r * HP_SEGMENTS;
     const shieldEnd = Math.min(1, r + shieldR);

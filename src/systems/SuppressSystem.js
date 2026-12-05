@@ -47,15 +47,20 @@ function recordSuppressedToday(gs, ref, tile) {
  * @param {number|null} day 天数制截止日
  * @param {object|null} gs
  * @param {*} [ref] 地块引用（用于免疫判定和“本日受过压制”记录）
- * @param {{turns?:number, force?:boolean}} [opts]
+ * @param {{turns?:number, force?:boolean, source?:'blackberry'|'dictator'|'sorrel'}} [opts]
  */
 export function suppressTile(tile, day = null, gs = null, ref = undefined, opts = {}) {
   if (!tile) return false;
   if (!opts.force && gs && ref !== undefined && ref !== null && isTileDebuffImmune(gs, ref)) return false;
   const state = tile.contentState || (tile.contentState = {});
+  // 黑胡桃《赦免》的 4 天解除期优先级高于任何新的【压制】
+  // （其他特性失效途径——如水面规则、玉米失衡——不走本函数，仍然生效）
+  if (!opts.force && gs && typeof state.suppressReleaseUntilDay === 'number'
+    && state.suppressReleaseUntilDay >= gs.day) return false;
   if (day !== null && day !== undefined) state.suppressUntilDay = day;
   else if (gs) state.suppressUntilDay = gs.day;
   if (opts.turns) state.suppressTurns = Math.max(Number(state.suppressTurns) || 0, opts.turns);
+  state.suppressSource = opts.source || state.suppressSource || null;
   if (gs && ref !== undefined && ref !== null) recordSuppressedToday(gs, ref, tile);
   return true;
 }
@@ -65,6 +70,7 @@ export function clearSuppression(tile) {
   if (!tile?.contentState) return;
   if ('suppressUntilDay' in tile.contentState) tile.contentState.suppressUntilDay = null;
   if ('suppressTurns' in tile.contentState) tile.contentState.suppressTurns = 0;
+  tile.contentState.suppressSource = null;
   if ('dictatorSuppressed' in tile.contentState) tile.contentState.dictatorSuppressed = false;
 }
 
@@ -73,10 +79,10 @@ export function suppressSelfToday(gs, ref) {
   const tile = getTile(gs, ref);
   if (!tile) return false;
   if (hasBook(gs, 'grimoire_rebloom')) {
-    suppressTile(tile, null, gs, ref, { turns: 5 });
+    suppressTile(tile, null, gs, ref, { turns: 5, source: 'sorrel' });
     return true;
   }
-  return suppressTile(tile, gs.day, gs, ref);
+  return suppressTile(tile, gs.day, gs, ref, { source: 'sorrel' });
 }
 
 /** 回合推进：回合制压制 -1 */
@@ -109,7 +115,7 @@ export function syncDictatorSuppression(gs) {
     const should = book && inComp.has(tileRefKey(ref));
     if (should) {
       cs.dictatorSuppressed = true;
-      const ok = suppressTile(tile, null, gs, ref, { turns: 99 });
+      const ok = suppressTile(tile, null, gs, ref, { turns: 99, source: 'dictator' });
       if (ok) applied += 1;
     } else if (cs.dictatorSuppressed) {
       clearSuppression(tile);
@@ -129,7 +135,8 @@ export function applyBlackberrySuppression(gs, opts = {}) {
   let applied = 0;
   for (const { ref, tile } of contentEntries(gs)) {
     if (tile.contentId !== BLACKBERRY_ID) continue;
-    if (onlyRef !== null && String(ref) !== String(onlyRef)) continue;
+    // 栅栏 ref 是对象，必须用稳定键比较（String(ref) 全是 [object Object]）
+    if (onlyRef !== null && tileRefKey(ref) !== tileRefKey(onlyRef)) continue;
     const state = tile.contentState || {};
     const releaseUntil = state.blackberryReleaseUntilDay;
     if (typeof releaseUntil === 'number' && releaseUntil >= gs.day) continue;
@@ -149,11 +156,33 @@ export function applyBlackberrySuppression(gs, opts = {}) {
     for (const nb of targets) {
       const nTile = getTile(gs, nb);
       if (!nTile) continue;
-      if (suppressTile(nTile, gs.day, gs, nb)) applied += 1;
+      if (suppressTile(nTile, gs.day, gs, nb, { source: 'blackberry' })) applied += 1;
     }
   }
   if (applied > 0) EventBus.emit(GE.TILE_UPDATED);
   return applied;
+}
+
+/**
+ * 地块内容变化后重算「黑胡桃来源」的压制：
+ *   1) 清掉所有 suppressSource === 'blackberry' 的压制（来源可能已被拆除）；
+ *   2) 按当前场上黑胡桃重新施加（审判仍会覆盖新放置的田块）。
+ * 这样「相连蓝星果」等田块不会残留已消失来源的旧压制。
+ */
+export function revalidateBlackberrySuppression(gs) {
+  if (!gs) return 0;
+  let changed = 0;
+  for (const { tile } of contentEntries(gs)) {
+    const cs = tile?.contentState;
+    if (!cs || cs.suppressSource !== 'blackberry') continue;
+    if (typeof cs.suppressUntilDay === 'number') cs.suppressUntilDay = null;
+    if (typeof cs.suppressTurns === 'number') cs.suppressTurns = 0;
+    cs.suppressSource = null;
+    changed += 1;
+  }
+  const applied = applyBlackberrySuppression(gs);
+  if (changed > 0 || applied > 0) EventBus.emit(GE.TILE_UPDATED);
+  return changed;
 }
 
 /**
@@ -180,6 +209,10 @@ export function releaseBlackberry(gs, ref) {
     if (!nTile) continue;
     if (isSuppressed(gs, nb)) cleared += 1;
     clearSuppression(nTile);
+    // 解除期优先于任何新的【压制】：范围内地块 4 天内不再被压制
+    const ncs = nTile.contentState || (nTile.contentState = {});
+    const until = Math.max(Number(ncs.suppressReleaseUntilDay) || 0, gs.day + 3);
+    ncs.suppressReleaseUntilDay = until;
   }
   return cleared;
 }
@@ -206,6 +239,7 @@ export const SuppressSystem = {
   tickSuppressionTurns,
   syncDictatorSuppression,
   applyBlackberrySuppression,
+  revalidateBlackberrySuppression,
   releaseBlackberry,
   clearAllSorrelSuppression,
 };

@@ -23,6 +23,7 @@ import { FieldEffects } from './FieldEffects.js';
 import { contentEntries } from '../core/TileAccess.js';
 import { produce } from './ProduceSystem.js';
 import { isSuppressed } from './SuppressSystem.js';
+import { tickAlcoholAddiction } from './AlcoholGrimoires.js';
 
 let wiredEpoch = -1;
 let hpListenerAttached = false;
@@ -211,10 +212,10 @@ export function onItemGained(gs, itemId) {
         toast('📖 薯条四重奏：土豆田块数为 4 的倍数时容量 +10');
         break;
       case 'grimoire_bubble':
-        toast('📖 泡沫：郁金香日波动 -9~+18（价值可为负）');
+        toast('📖 泡沫：郁金香日波动 -11~+18（价值可为负）');
         break;
       case 'grimoire_tulip_simple':
-        toast('📖 郁金香，简单！：改为每回合波动，可叠放郁金香');
+        toast('📖 郁金香，简单！：可叠放郁金香，波动效果叠加');
         break;
       case 'grimoire_economy_up':
         toast('📖 经济上行：郁金香初始价值 +6');
@@ -230,6 +231,24 @@ export function onItemGained(gs, itemId) {
  * 加成走 StatBonusSystem 的基数账本（百分比直接由基数重算），
  * 储存量反复增减、加成因全部移除后，数值精确回到原始值。
  */
+/**
+ * 新开局：初始测试背包/起始背包里的物品是直接写入 items 数组的，
+ * 不经过 ITEM_GAINED，所以一次性被动需要在这里补结算（用户 2026-12-05 反馈）。
+ * 只处理「获得时一次性结算」的收藏品与酒精；其余常驻效果本身按持有数实时判断。
+ */
+export function initInitialInventoryEffects(gs) {
+  if (!gs?.inventory?.items?.length) return;
+  const ids = new Set(gs.inventory.items.map((e) => e.itemId));
+  for (const id of ['collectible_memoir', 'collectible_membership_card',
+    'collectible_farm_guide', 'collectible_sad_pumpkin']) {
+    if (ids.has(id)) onItemGained(gs, id);
+  }
+  if (ids.has('grimoire_alcohol')) {
+    // 与正常获得路径一致：挂上成瘾 buff，但获得当天不叠层
+    tickAlcoholAddiction(gs, { acquired: true });
+  }
+}
+
 export function syncPumpkin(gs) {
   if (InventorySystem.countItem(gs, 'collectible_sad_pumpkin') < 1) return;
   // 场上储存的作物总数：土豆/草莓/豌豆按个数；蒲公英/幽怜草各为独立"储存 1 个作物"
@@ -277,6 +296,7 @@ export function initPassiveItems(getGS) {
 
 export const PassiveItemSystem = {
   initPassiveItems,
+  initInitialInventoryEffects,
   onItemGained,
   hasGrimoire,
   hasConnectedRice,

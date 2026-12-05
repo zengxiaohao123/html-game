@@ -33,7 +33,7 @@ import { POTIONS } from '../data/potions.js';
 import { getBuff } from '../data/buffs.js';
 import { ITEMS, GLOSSARY } from '../data/items.js';
 import { getTerrain, normalizeTerrain } from '../data/terrains.js';
-import { playerRef, refsEqual, refXY, getTile, isEffectiveOuterRef, effectivePathRefs } from '../core/TileAccess.js';
+import { playerRef, refsEqual, refXY, getTile, isEffectiveOuterRef } from '../core/TileAccess.js';
 import { createEl, qs, iconEl } from './dom.js';
 import { renderTraitBadges, renderContentRows } from './TraitBadges.js';
 import { fieldContentRows } from '../data/fieldTraits.js';
@@ -44,13 +44,10 @@ import { violetTempTraitsFor } from '../systems/VioletGrimoires.js';
 import { hasBook } from '../systems/GrimoireUtil.js';
 import { cornCannonReady, fireCornCannon, CORN_CANNON_CD } from '../systems/CornGrimoires.js';
 import { pardonReady, pardonRemainingDays, pardonBlackberry, PARDON_COST } from '../systems/BlackwalnutGrimoires.js';
-import { startCustom } from '../systems/ItemTargeting.js';
+import { startCustomPoint } from '../systems/ItemTargeting.js';
 import { PUMPKIN_THRESHOLD } from '../data/fields/pumpkin.js';
 import { STARFRUIT_THRESHOLD, STARFRUIT_GAIN } from '../data/fields/starfruit.js';
-import {
-  canViewStorage,
-  storageMetaOf,
-} from '../systems/StorageSystem.js';
+import { storageMetaOf } from '../systems/StorageSystem.js';
 import { StorageBoxUI } from './StorageBoxUI.js';
 
 
@@ -622,7 +619,9 @@ export class InfoPanel {
       const REMOTE_OPTION_FACILITIES = new Set([
         'facility_tulip', 'facility_henhouse', 'facility_slimehouse',
       ]);
-      const showSection = onTile || REMOTE_OPTION_FACILITIES.has(contentId) || grimoireOption;
+      // 储存类设施/田块随时可查看（用户 2026-12-05 裁定：查看不设限）
+      const showSection = onTile || REMOTE_OPTION_FACILITIES.has(contentId) || grimoireOption
+        || !!storageMetaOf(contentId);
 
       if (showSection) {
         createEl('div', { style: { marginTop: '12px', textAlign: 'center' }, parent: this.bodyWrap });
@@ -634,7 +633,8 @@ export class InfoPanel {
           text: onTile ? '⚡ 功能选项（你在该格）' : '⚡ 功能选项',
           parent: this.bodyWrap,
         });
-        if (suppressedNow) {
+        // 储存类设施不受【压制】影响（查看/取走不是地块特性），只在非储存设施上提示
+        if (suppressedNow && !storageMetaOf(contentId)) {
           createEl('div', {
             style: { fontSize: '12px', color: '#b03030', marginBottom: '6px' },
             text: '🚫 该田块已被【压制】，取走类特性失效',
@@ -1001,16 +1001,11 @@ export class InfoPanel {
         parent: this.bodyWrap,
         onclick: () => {
           if (!cornCannonReady(gs, ref)) return;
-          const valid = [];
-          for (const t of gs.map.outerTiles) valid.push(t.idx);
-          for (const r of effectivePathRefs(gs)) valid.push(r);
-          startCustom(gs, {
-            valid,
-            label: '玉米加农炮：点击目标位置',
-            onTile: (g, target) => {
-              const c = refXY(g, target);
-              if (!c) return;
-              fireCornCannon(g, ref, c.x + 0.5, c.y + 0.5);
+          // 「指定位置」= 农场内任意一点（含外圈与栅栏内），不吸附地块、不做金光高亮
+          startCustomPoint(gs, {
+            label: '玉米加农炮：点击农场内任意位置开火',
+            onPoint: (g, x, y) => {
+              fireCornCannon(g, ref, x, y);
               this._renderBody();
             },
           });
@@ -1040,17 +1035,7 @@ export class InfoPanel {
   _renderStorageOption(gs, ref, tile, onTile, suppressedNow) {
     const meta = storageMetaOf(tile.contentId);
     if (!meta) return;
-    if (suppressedNow) return; // 压制提示已在上方统一渲染
-
-    if (!canViewStorage(gs, ref)) {
-      createEl('div', {
-        style: { fontSize: '12px', color: '#aaa', textAlign: 'center', margin: '6px 0' },
-        text: '（走到该格可查看储存）',
-        parent: this.bodyWrap,
-      });
-      return;
-    }
-
+    // 任何储存类设施/田块都可随时打开；是否能取走在点击时判定
     createEl('button', {
       class: 'action-btn',
       style: { width: '100%', fontSize: '13px', background: '#e0f0ff', marginBottom: '6px' },
@@ -1326,9 +1311,11 @@ export class InfoPanel {
     for (const b of buffs) {
       const def = getBuff(b.id);
       const name = def?.name || b.id;
+      // displayTurns === null 表示该 buff 不展示回合倒计时（如【酒精成瘾】只看天数）
+      const turns = b.params?.displayTurns === undefined ? (b.remainingTurns ?? null) : b.params.displayTurns;
       const meta = stateMetaText({
         strength: typeof b.params?.strength === 'number' ? b.params.strength : null,
-        remainingTurns: b.remainingTurns ?? null,
+        remainingTurns: turns,
         remainingDays: b.remainingDays ?? null,
       });
       const row = createEl('div', {

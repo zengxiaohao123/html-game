@@ -107,7 +107,9 @@ export const PumpkinField = defineField({
       const cs = stateOf(tile);
       if (Number(cs.pumpkinShieldTurn) === gs.turn) return;
       cs.pumpkinShieldTurn = gs.turn;
-      addShield(gs.player, 6, { source: 'grimoire_steady_pumpkin' });
+      // 【进入时】发生在本次移动结算中，移动末尾会立刻推进 1 回合；
+      // 护盾从「到达后的这一回合」开始计算，因此这里记 2 回合，避免当次推进就消失。
+      addShield(gs.player, 6, { source: 'grimoire_steady_pumpkin', turns: 2 });
       toast('🎃 沉稳的南瓜：获得 6 点护盾', 1500);
     }, this);
   },

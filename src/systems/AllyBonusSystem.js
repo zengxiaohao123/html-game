@@ -2,7 +2,6 @@
 // 我方单位的动态元素加成 / 地形结界（幽怜草、艾草、紫罗兰）的公共判定。
 import { contentEntries, getTile, playerRef, refXY } from '../core/TileAccess.js';
 import { creatureCircle, tileCenter } from '../core/Geometry.js';
-import { isSuppressed } from './SuppressSystem.js';
 import { hasBook } from './GrimoireUtil.js';
 
 const GHOST_ID = 'facility_ghost_grass';
@@ -19,12 +18,13 @@ const RAINBOW_ELEMENTS = new Set(['water', 'grass', 'ice', 'wind']);
  */
 export function ghostRainbowBonus(gs, element, origin = null) {
   if (!RAINBOW_ELEMENTS.has(element) || !origin) return 0;
+  if (!hasBook(gs, 'grimoire_rainbow_future')) return 0;
   const o = ghostOriginPoint(gs, origin);
   if (!o) return 0;
   let best = 0;
   for (const { ref, tile } of contentEntries(gs)) {
     if (tile?.contentId !== GHOST_ID) continue;
-    if (isSuppressed(gs, ref)) continue;
+    // 《彩虹般的未来》是魔导书直接效果：不被【压制】关闭
     const cs = tile.contentState || {};
     if (!cs.ghostStored) continue;
     const c = tileCenter(gs, ref);
@@ -78,23 +78,10 @@ export function mugwortCoversUnit(gs, unit) {
 /** 艾草守望结界来源（魔导书直接效果，不受【压制】影响） */
 export function mugwortAuraSources(gs) {
   const out = [];
+  // 结界来自《悠长的守望》，没有该书时不显示范围
+  if (!hasBook(gs, 'grimoire_long_watch')) return out;
   for (const { ref, tile } of contentEntries(gs)) {
     if (tile?.contentId !== MUGWORT_ID) continue;
-    const c = tileCenter(gs, ref);
-    if (c) out.push({ x: c.x, y: c.y, ref });
-  }
-  return out;
-}
-
-/** 幽怜草彩虹结界来源（新增特性：自身受【压制】时关闭） */
-export function ghostRainbowSources(gs) {
-  const out = [];
-  if (!hasBook(gs, 'grimoire_rainbow_future')) return out;
-  for (const { ref, tile } of contentEntries(gs)) {
-    if (tile?.contentId !== GHOST_ID) continue;
-    if (isSuppressed(gs, ref)) continue;
-    const cs = tile.contentState || {};
-    if (!cs.ghostStored) continue;
     const c = tileCenter(gs, ref);
     if (c) out.push({ x: c.x, y: c.y, ref });
   }
@@ -104,6 +91,8 @@ export function ghostRainbowSources(gs) {
 /** 紫罗兰香气来源（现存紫罗兰田块 + 拆除后的 3 天残留） */
 export function violetAuraSources(gs) {
   const out = [];
+  // 香气来自任意一本紫罗兰魔导书；没有书时不显示范围/不生效
+  if (violetPerfumeBooks(gs).length === 0) return out;
   for (const { ref, tile } of contentEntries(gs)) {
     if (tile?.contentId !== VIOLET_ID) continue;
     // 紫罗兰香气是魔导书直接结界：不因田块被【压制】而失效
@@ -152,7 +141,6 @@ export const AllyBonusSystem = {
   ghostRainbowBonus,
   mugwortCoversUnit,
   mugwortAuraSources,
-  ghostRainbowSources,
   violetAuraSources,
   violetCoversPoint,
   tileInVioletAura,
