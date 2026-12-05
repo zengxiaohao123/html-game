@@ -23,6 +23,8 @@ import { ProjectileView } from './ProjectileView.js';
 import * as Geometry from '../core/Geometry.js';
 import { playerRef, refsEqual, refOfXY, isLegalStandRef, tileRefKey, fenceRefOfIdx } from '../core/TileAccess.js';
 import { blueBreathSources } from '../systems/BlueBreathSystem.js';
+import { violetAuraSources, violetPerfumeBooks, mugwortAuraSources, ghostRainbowSources } from '../systems/AllyBonusSystem.js';
+import { hasBook } from '../systems/GrimoireUtil.js';
 import { createEl, qs, iconEl } from './dom.js';
 
 // 地图区留白（像素）：外圈边长可扩展时，由可用区域反算每格像素，避免扩图后错位/挤压。
@@ -254,6 +256,61 @@ export class MapView {
           border: '2px dashed rgba(70,140,255,0.75)',
           background: 'radial-gradient(circle, rgba(90,170,255,0.16) 0%, rgba(90,170,255,0.06) 70%, rgba(90,170,255,0) 100%)',
           boxSizing: 'border-box',
+        },
+        parent: layer,
+      });
+    }
+    this._renderSquareAuras(layer, gs, ts);
+    this._renderRainbowAura(layer, gs, ts);
+  }
+
+  /** 3m × 3m 方形结界（紫罗兰香气 / 艾草守望） */
+  _renderSquareAuras(layer, gs, ts) {
+    const addSquare = (c, kind) => {
+      const half = 1.5 * ts;
+      const isViolet = kind === 'violet';
+      createEl('div', {
+        class: isViolet ? ['violet-aura-square'] : ['mugwort-aura-square'],
+        style: {
+          position: 'absolute',
+          left: `${c.x * ts - half}px`,
+          top: `${c.y * ts - half}px`,
+          width: `${half * 2}px`,
+          height: `${half * 2}px`,
+          borderRadius: '12px',
+          border: `2px dashed ${isViolet ? 'rgba(158,92,200,0.75)' : 'rgba(96,168,96,0.75)'}`,
+          background: isViolet
+            ? 'radial-gradient(circle, rgba(178,120,220,0.14) 0%, rgba(178,120,220,0.05) 70%, rgba(178,120,220,0) 100%)'
+            : 'radial-gradient(circle, rgba(110,190,120,0.14) 0%, rgba(110,190,120,0.05) 70%, rgba(110,190,120,0) 100%)',
+          boxSizing: 'border-box',
+        },
+        parent: layer,
+      });
+    };
+    if (violetPerfumeBooks(gs).length > 0) {
+      for (const src of violetAuraSources(gs)) addSquare(src, 'violet');
+    }
+    if (hasBook(gs, 'grimoire_long_watch')) {
+      for (const src of mugwortAuraSources(gs)) addSquare(src, 'mugwort');
+    }
+  }
+
+  /** 幽怜草彩虹：2 格距离（曼哈顿）→ 菱形范围 */
+  _renderRainbowAura(layer, gs, ts) {
+    const side = (4 / Math.SQRT2) * ts; // 对角半径 2 格
+    for (const src of ghostRainbowSources(gs)) {
+      createEl('div', {
+        class: ['ghost-rainbow-aura'],
+        style: {
+          position: 'absolute',
+          left: `${src.x * ts - side / 2}px`,
+          top: `${src.y * ts - side / 2}px`,
+          width: `${side}px`,
+          height: `${side}px`,
+          border: '2px dashed rgba(96,196,170,0.7)',
+          background: 'rgba(96,196,170,0.08)',
+          boxSizing: 'border-box',
+          transform: 'rotate(45deg)',
         },
         parent: layer,
       });
@@ -1139,6 +1196,10 @@ export class MapView {
       }
       this.renderBlueAura(this.gs);
     });
+
+    // 换日 / 获得魔导书：结界来源与范围可能变化
+    EventBus.on(GE.DAY_START, () => this.renderBlueAura(this.gs));
+    EventBus.on(GE.ITEM_GAINED, () => this.renderBlueAura(this.gs));
 
     // 建造模式切换
     EventBus.on(GE.UI_MODE_CHANGE, ({ mode }) => {

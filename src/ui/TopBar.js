@@ -30,6 +30,7 @@ import { Assets } from '../core/Assets.js';
 import { CHARACTERS } from '../data/characters.js';
 import { createEl, qs, iconEl } from './dom.js';
 import { renderStamina } from './staminaGems.js';
+import { getShieldTotal } from '../systems/ShieldSystem.js';
 
 /** 血条分段数（§16.7 分段、倾斜、红→绿均匀渐变） */
 const HP_SEGMENTS = 7;
@@ -149,7 +150,9 @@ export class TopBar {
     this.hpText = createEl('span', { class: ['hud-heart-num'], text: '', parent: this.hpLabel });
 
     const bar = createEl('div', { class: ['hud-hpbar'], attrs: { title: '生命值' }, parent: hpRow });
+    this.hpBar = bar;
     this.hpSegs = [];
+    this.hpShieldSegs = [];
     for (let i = 0; i < HP_SEGMENTS; i++) {
       const seg = createEl('div', { class: ['hud-hpbar-seg'], parent: bar });
       // 颜色自左向右从红(4°) 均匀过渡到绿(92°)；幂次让"红段短、绿段长"
@@ -163,7 +166,22 @@ export class TopBar {
         parent: seg,
       });
       this.hpSegs.push(fill);
+      // 护盾条：画在生命填充右侧的空白槽位里（纯白，不显示数值）
+      const shieldFill = createEl('div', {
+        class: ['hud-hpbar-shield'],
+        style: { transitionDelay: `${i * 32}ms` },
+        parent: seg,
+      });
+      this.hpShieldSegs.push(shieldFill);
     }
+    // 满血有护盾时：血条白框 + 右侧盾牌图标
+    this.hpShieldIcon = createEl('span', {
+      class: ['hud-shield-icon'],
+      text: '🛡️',
+      attrs: { title: '护盾' },
+      parent: hpRow,
+    });
+    this.hpShieldIcon.style.display = 'none';
 
     // 2) 攻击力：武器图标（用户明确允许此处用 ⚔️ 作图标）+ 数值（字号略小）
     const atkRow = createEl('div', { class: ['hud-atk'], parent: stats });
@@ -289,14 +307,48 @@ export class TopBar {
     }
   }
 
-  /** 分段血条：每段按比例点亮，短段红 → 均匀渐变 → 长段绿 */
+  /**
+   * 分段血条：每段按比例点亮，短段红 → 均匀渐变 → 长段绿。
+   * 护盾表现（用户口径）：
+   *   · 满血且有护盾 → 血条白框 + 右侧盾牌图标，不显示白色条；
+   *   · 未满血且有护盾 → 在生命填充右侧的空白槽位填白色护盾条，
+   *     长度 = 护盾值 / 最大生命值，超出空白槽位的部分不显示（数值仍生效）。
+   */
   _renderHpBar(hp, maxHp) {
     if (!this.hpSegs.length) return;
     const r = maxHp > 0 ? Math.max(0, Math.min(1, hp / maxHp)) : 0;
+    const shield = getShieldTotal(this.gs?.player);
+    const shieldR = maxHp > 0 ? Math.max(0, Number(shield) || 0) / maxHp : 0;
+    const full = r >= 1 && shield > 0;
+
+    if (this.hpBar) this.hpBar.classList.toggle('has-shield', full);
+    if (this.hpShieldIcon) this.hpShieldIcon.style.display = shield > 0 ? '' : 'none';
+
     const segFill = r * HP_SEGMENTS;
+    const shieldEnd = Math.min(1, r + shieldR);
     this.hpSegs.forEach((fill, i) => {
       const lit = Math.max(0, Math.min(1, segFill - i));
       fill.style.width = `${lit * 100}%`;
+      const shieldFill = this.hpShieldSegs?.[i];
+      if (!shieldFill) return;
+      if (full) {
+        shieldFill.style.width = '0%';
+        shieldFill.style.left = '0%';
+        return;
+      }
+      // 本段内护盾覆盖区间：[max(i/7, hp比例), min((i+1)/7, hp+护盾比例)]
+      const segStart = i / HP_SEGMENTS;
+      const segEnd = (i + 1) / HP_SEGMENTS;
+      const left = Math.max(segStart, r);
+      const right = Math.min(segEnd, shieldEnd);
+      const over = Math.max(0, right - left);
+      if (over <= 0) {
+        shieldFill.style.left = '0%';
+        shieldFill.style.width = '0%';
+        return;
+      }
+      shieldFill.style.left = `${Math.max(0, left - segStart) * HP_SEGMENTS * 100}%`;
+      shieldFill.style.width = `${over * HP_SEGMENTS * 100}%`;
     });
   }
 

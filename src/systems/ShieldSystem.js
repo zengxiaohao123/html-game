@@ -10,7 +10,15 @@
 //
 // 层叠护盾（次数盾）与护盾完全独立，持续时间由具体技能决定；此处只提供通用记账原语。
 
+import { EventBus } from '../core/EventBus.js';
+import { GE } from '../core/GameEvents.js';
+
 export const SHIELD_DURATION_TURNS = 1;
+
+/** 护盾变化 → 通知 UI（HUD 血条 / 信息区）刷新 */
+function notifyShieldChange() {
+  try { EventBus?.emit?.(GE.STAT_CHANGE); } catch { /* 非 UI 环境（断言脚本）忽略 */ }
+}
 
 /** 取（必要时创建）单位的护盾池 */
 export function shieldPoolOf(unit) {
@@ -47,6 +55,7 @@ export function addShield(unit, amount, opts = {}) {
     remainingTurns: Number.isFinite(Number(opts.turns)) ? Number(opts.turns) : SHIELD_DURATION_TURNS,
   };
   pool.push(entry);
+  notifyShieldChange();
   return entry;
 }
 
@@ -78,6 +87,7 @@ export function absorbDamage(unit, damage, opts = {}) {
   // 清掉被打空的层
   unit.shields = unit.shields.filter((s) => s && Number(s.amount) > 0);
 
+  if (absorbed > 0) notifyShieldChange();
   return {
     absorbed,
     hpDamage: remaining,
@@ -99,14 +109,17 @@ export function tickShields(unit, turns = 1) {
     if (!keep) removed.push(s);
     return keep;
   });
+  if (removed.length) notifyShieldChange();
   return removed;
 }
 
 /** 清空护盾（战斗结束 / 换日等） */
 export function clearShields(unit) {
   if (!unit) return;
+  const had = getShieldTotal(unit) > 0;
   unit.shields = [];
   unit.shield = 0;
+  if (had) notifyShieldChange();
 }
 
 /** 护盾总量同步到 unit.shield（供 UI 只读字段使用） */

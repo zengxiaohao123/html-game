@@ -7,7 +7,6 @@ import { AuraSystem } from './AuraSystem.js';
 import { AllyBonusSystem } from './AllyBonusSystem.js';
 import { CombatSystem } from './CombatSystem.js';
 import { setStatBonus, clearStatBonus, STAT_BONUS } from './StatBonusSystem.js';
-import { isSuppressed } from './SuppressSystem.js';
 import { hasBook } from './GrimoireUtil.js';
 import { FACTION, factionOf } from '../data/factions.js';
 import { EventBus } from '../core/EventBus.js';
@@ -44,9 +43,9 @@ function syncSunflowerHelp(gs) {
   if (!gs?.player) return;
   const ref = playerRef(gs);
   const tile = ref !== null ? getTile(gs, ref) : null;
+  // 【助力】是地块 buff（魔导书直接效果），不因地块被【压制】而消失
   const active = hasBook(gs, 'grimoire_believe')
-    && tile?.contentState?.helpBuffDay === gs.day
-    && !isSuppressed(gs, ref);
+    && tile?.contentState?.helpBuffDay === gs.day;
   if (active) setStatBonus(gs.player, STAT_BONUS.HELP, { atkPct: 0.45 });
   else clearStatBonus(gs.player, STAT_BONUS.HELP);
 }
@@ -60,7 +59,8 @@ function syncViolet(gs) {
     const covered = !!circle && sources.some((s) => Math.abs(circle.x - s.x) <= 1.5 && Math.abs(circle.y - s.y) <= 1.5);
     if (covered) {
       AuraSystem.applyAuraBuff(gs, { id: AURA_VIOLET, radius: 1 }, c, 'violet_perfume', {
-        resistanceMod: { element: 'all', add: -30 },
+        // 全元素抗性 -30%（含物理）；按百分比乘区计算，每种元素分别结算
+        resistanceMod: { element: 'all', mult: 0.7 },
       });
       setStatBonus(c, STAT_BONUS.VIOLET, { speedMult: 2, atkPct: -0.3 });
     } else {

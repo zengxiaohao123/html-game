@@ -38,7 +38,9 @@ export const GhostGrassField = defineField({
       const ref = tileRef ?? tileIdx;
       if (!isMine(gs, ref, this.id)) return;
       const eternal = hasBook(gs, 'grimoire_blessed_birth');
-      // 降生：本特性永远不会失效；其余情况仍受特性失效影响
+      // 降生：本特性永远不会失效；其余情况仍受特性失效影响。
+      // 这里不用 registerSelfHook，否则被【压制】时 hook 在入口就被拦掉，
+      // “永远不会失效”的分支根本执行不到。
       if (!eternal && isSuppressed(gs, ref)) return;
       const tile = getTile(gs, ref);
       const st = tile.contentState || (tile.contentState = {});

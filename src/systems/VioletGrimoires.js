@@ -7,6 +7,7 @@ import { getGold, addGold } from './GoldSystem.js';
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
 import { tileInVioletAura, violetPerfumeBooks } from './AllyBonusSystem.js';
+import { isSuppressed } from './SuppressSystem.js';
 import { recordDandelionValueGain } from '../data/fields/dandelion.js';
 
 const VALUE_FIELDS = new Set(['facility_tulip', 'facility_dandelion', 'facility_ghost_grass']);
@@ -47,6 +48,9 @@ export function registerVioletGrimoires() {
     if (!tileInVioletAura(gs, ref)) return;
     const tile = getTile(gs, ref);
     if (!tile) return;
+    // 香气本身是直接结界；但「经过时」效果是它给予地块的临时特性，
+    // 目标地块被【压制】时特性失效，不触发。
+    if (isSuppressed(gs, ref)) return;
     const books = violetPerfumeBooks(gs);
     if (!books.length) return;
 

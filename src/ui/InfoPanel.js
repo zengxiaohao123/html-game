@@ -167,6 +167,9 @@ export class InfoPanel {
     this.creatureSubTab = 'stats';  // 详情页子 tab：'stats' | 'skills' | 'states'
     this._panelOpen = false;        // 已 emit UI_PANEL_OPEN('info') 标记（防重复 emit）
     this._slideTimeout = null;
+    // 指针按下期间不重绘：避免实时事件把指针下的 tab / 卡片替换掉，导致 click 丢失
+    this._pointerHeld = false;
+    this._pendingRender = false;
   }
 
   mount(parent = qs('#app')) {
@@ -212,6 +215,7 @@ export class InfoPanel {
 
     // body 容器：唯一可滚动区（min-height:0 保证 flex 子项可被压缩，不外撑面板）
     this.bodyWrap = createEl('div', {
+      class: ['info-body'],
       style: { flex: '1 1 auto', minHeight: '0', overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain' },
       parent: this.root,
     });
@@ -226,6 +230,20 @@ export class InfoPanel {
       attrs: { 'data-info-actions': '1' },
       parent: this.root,
     });
+
+    // 按下期间暂停重绘，抬起并完成 click 后再补一次
+    this.root.addEventListener('pointerdown', () => { this._pointerHeld = true; });
+    const releasePointer = () => {
+      this._pointerHeld = false;
+      if (!this._pendingRender) return;
+      this._pendingRender = false;
+      // 放到 click 之后，确保本次点击已经完成
+      setTimeout(() => { if (!this._pointerHeld) this._renderBody(); }, 0);
+    };
+    document.addEventListener('pointerup', releasePointer);
+    document.addEventListener('pointercancel', releasePointer);
+    // 拖到窗口外松手时 document 可能收不到 pointerup，失焦时兜底释放
+    window.addEventListener('blur', releasePointer);
 
     this._subscribeEvents();
     return this.root;
@@ -366,6 +384,7 @@ export class InfoPanel {
     if (tile.terrain && normTerrain(tile.terrain) !== 'terrain_none') return true;
     if ((tile.states || []).length > 0) return true;
     if ((tile.placedItems || []).length > 0) return true;
+    if (tile.contentState?.helpBuffDay === gs.day) return true;
     if (ref !== undefined && ref !== null && isInBlueBreath(gs, ref)) return true;
     if (ref !== undefined && ref !== null && isSuppressed(gs, ref)) return true;
     return false;
@@ -373,6 +392,8 @@ export class InfoPanel {
 
   _renderBody() {
     if (!this.bodyWrap || !this.root) return;
+    // 指针按住时先挂起，防止实时刷新把正在点击的按钮替换掉
+    if (this._pointerHeld) { this._pendingRender = true; return; }
     while (this.bodyWrap.firstChild) this.bodyWrap.removeChild(this.bodyWrap.firstChild);
     // 固定操作区每次重绘清空；内容 tab 渲染后会把操作按钮挪进来（滚动区之外）
     if (this.actionWrap) {
@@ -503,12 +524,6 @@ export class InfoPanel {
       if (ref !== undefined && ref !== null && Number(cs.produceBonusDay) === Number(gs.day)) {
         extraTraits.push({
           text: '✨ 向日葵给予的【产出时】临时特性：本次产量 +1（10% 概率获得向日葵 ×1）',
-          rarity: ITEMS.facility_sunflower?.rarity || 3,
-        });
-      }
-      if (ref !== undefined && ref !== null && Number(cs.helpBuffDay) === Number(gs.day)) {
-        extraTraits.push({
-          text: '🌻 相信着你：地块上的我方角色攻击力 +45%（持续 1 天）',
           rarity: ITEMS.facility_sunflower?.rarity || 3,
         });
       }
@@ -1152,6 +1167,14 @@ export class InfoPanel {
    */
   _renderDerivedStateRows(gs, ref, tile) {
     let count = 0;
+    // 【助力】：向日葵给予的地块 buff（来自魔导书直接效果，不是特性）
+    if (tile?.contentState?.helpBuffDay === gs.day) {
+      const row = createEl('div', { class: ['state-row'], parent: this.bodyWrap });
+      createEl('span', { class: ['state-emoji'], text: '🌻', parent: row });
+      renderTermText(row, `${termLabel('助力')}：${stateMeaning('助力', '')}`, { class: 'state-name' });
+      createEl('span', { class: ['state-remain'], text: '剩余 1 天', parent: row });
+      count += 1;
+    }
     if (ref !== undefined && ref !== null && isInBlueBreath(gs, ref)) {
       const row = createEl('div', { class: ['state-row'], parent: this.bodyWrap });
       createEl('span', { class: ['state-emoji'], text: '💙', parent: row });
@@ -1355,6 +1378,7 @@ export class InfoPanel {
       if (!c) continue;
       const def = getCreatureDef?.(c.kind) || {};
       const card = createEl('div', {
+        class: ['unit-card'],
         style: {
           padding: '8px 6px',
           border: '2px solid #d4c4a4', borderRadius: '8px',
@@ -1655,7 +1679,12 @@ export class InfoPanel {
       { key: 'states', label: '状态' },
     ];
     const bar = createEl('div', {
-      style: { display: 'flex', gap: '8px', marginBottom: '10px' },
+      style: {
+        display: 'flex', gap: '8px', marginBottom: '10px',
+        // 吸顶：详情内容滚动后仍可直接切换子 tab
+        position: 'sticky', top: '0', zIndex: '2',
+        background: 'rgba(255, 255, 255, 0.94)', paddingBottom: '4px',
+      },
       parent: this.bodyWrap,
     });
     for (const t of subTabs) {

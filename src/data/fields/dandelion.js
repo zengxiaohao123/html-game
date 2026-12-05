@@ -19,7 +19,7 @@ import { defineField, getTile, isMine, refreshTile, toast } from './fieldKit.js'
 
 /** 精灵与自由之风：记录蒲公英价值累计提升（每 25 点 1 个 momo 图腾，本日至多 3 次） */
 export function recordDandelionValueGain(gs, gain) {
-  if (!(gain > 0) || !hasBook(gs, 'grimoire_drifting_wind')) return 0;
+  if (!(gain > 0) || !hasBook(gs, 'grimoire_spirit_wind')) return 0;
   if (typeof gs.dandelionTotemDay !== 'number' || gs.dandelionTotemDay !== gs.day) {
     gs.dandelionTotemDay = gs.day;
     gs.dandelionTotemsToday = 0;
@@ -88,8 +88,8 @@ export const DandelionField = defineField({
         totalGain += gain;
       }
       if (tiles.length) EventBus.emit(GE.TILE_UPDATED);
-      if (!drifting || totalGain <= 0) return;
-      recordDandelionValueGain(gs, totalGain);
+      // 精灵与自由之风与「只是飘零风中」是两本独立魔导书：价值累计单独结算
+      if (totalGain > 0) recordDandelionValueGain(gs, totalGain);
     }, this);
 
     // 只是飘零风中：【祈福时】自动采摘蒲公英（任意祈福事件；不视为单独一次祈福）

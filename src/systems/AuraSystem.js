@@ -94,9 +94,23 @@ export function playerInAura(gs, src) {
   return tileCenterInAura(gs, ref, src);
 }
 
-/** 给单位挂一条结界 buff（99 回合 + auraId 标记） */
+/**
+ * 给单位挂一条结界 buff（99 回合 + auraId 标记）。
+ * 高频同步（每 200ms）时若 buff 与参数都没变，只静默续时，不再发 BUFF_APPLIED，
+ * 否则信息区会被每个实时帧重绘，导致 tab / 按钮点不到。
+ */
 export function applyAuraBuff(gs, src, unit, buffId, params = {}) {
   const a = normalizeAura(src);
+  const list = CombatSystem.buffListFor(gs, unit) || [];
+  const existing = list.find((b) => b && b.id === buffId && b.auraId === a.id);
+  if (existing) {
+    const same = JSON.stringify(existing.params || {}) === JSON.stringify(params || {});
+    existing.remainingTurns = AURA_BUFF_TURNS;
+    if (same) return existing;
+    // 参数变了（例如抗性口径调整）：整组替换，避免与旧参数合并造成重复扣减
+    existing.params = { ...(params || {}) };
+    return existing;
+  }
   return CombatSystem.applyBuff({
     buffId,
     target: unit,

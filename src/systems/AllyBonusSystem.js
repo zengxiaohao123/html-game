@@ -55,7 +55,7 @@ function ghostOriginPoint(gs, origin) {
 function inMugwortSquare(gs, x, y) {
   for (const { ref, tile } of contentEntries(gs)) {
     if (tile?.contentId !== MUGWORT_ID) continue;
-    if (isSuppressed(gs, ref)) continue;
+    // 悠长的守望是魔导书直接结界：不因田块被【压制】而失效
     const c = tileCenter(gs, ref);
     if (!c) continue;
     if (Math.abs(x - c.x) <= 1.5 && Math.abs(y - c.y) <= 1.5) return true;
@@ -75,12 +75,38 @@ export function mugwortCoversUnit(gs, unit) {
   return !!circle && inMugwortSquare(gs, circle.x, circle.y);
 }
 
+/** 艾草守望结界来源（魔导书直接效果，不受【压制】影响） */
+export function mugwortAuraSources(gs) {
+  const out = [];
+  for (const { ref, tile } of contentEntries(gs)) {
+    if (tile?.contentId !== MUGWORT_ID) continue;
+    const c = tileCenter(gs, ref);
+    if (c) out.push({ x: c.x, y: c.y, ref });
+  }
+  return out;
+}
+
+/** 幽怜草彩虹结界来源（新增特性：自身受【压制】时关闭） */
+export function ghostRainbowSources(gs) {
+  const out = [];
+  if (!hasBook(gs, 'grimoire_rainbow_future')) return out;
+  for (const { ref, tile } of contentEntries(gs)) {
+    if (tile?.contentId !== GHOST_ID) continue;
+    if (isSuppressed(gs, ref)) continue;
+    const cs = tile.contentState || {};
+    if (!cs.ghostStored) continue;
+    const c = tileCenter(gs, ref);
+    if (c) out.push({ x: c.x, y: c.y, ref });
+  }
+  return out;
+}
+
 /** 紫罗兰香气来源（现存紫罗兰田块 + 拆除后的 3 天残留） */
 export function violetAuraSources(gs) {
   const out = [];
   for (const { ref, tile } of contentEntries(gs)) {
     if (tile?.contentId !== VIOLET_ID) continue;
-    if (isSuppressed(gs, ref)) continue;
+    // 紫罗兰香气是魔导书直接结界：不因田块被【压制】而失效
     const c = tileCenter(gs, ref);
     if (c) out.push({ x: c.x, y: c.y, ref, residual: false });
   }
@@ -125,6 +151,8 @@ export function violetPerfumeBooks(gs) {
 export const AllyBonusSystem = {
   ghostRainbowBonus,
   mugwortCoversUnit,
+  mugwortAuraSources,
+  ghostRainbowSources,
   violetAuraSources,
   violetCoversPoint,
   tileInVioletAura,

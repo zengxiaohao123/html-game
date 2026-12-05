@@ -398,6 +398,34 @@ body.build-mode .map-container {
   box-shadow: inset 0 -2px 3px rgba(0, 0, 0, 0.28), inset 0 2px 2px rgba(255, 255, 255, 0.55);
   transition: width 0.22s ease-out;
 }
+/* 护盾：未满血时画在生命填充右侧的空白槽位（白色条，不显示数值） */
+.hud-hpbar-shield {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 0%;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F2F2F2 55%, #DCDCDC 100%);
+  box-shadow: inset 0 -2px 3px rgba(0, 0, 0, 0.18), inset 0 2px 2px rgba(255, 255, 255, 0.85);
+  transition: width 0.22s ease-out, left 0.22s ease-out;
+}
+/* 满血且有护盾：白色边框包住血条 */
+.hud-hpbar.has-shield {
+  border-color: #FFFFFF;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.92),
+    inset 0 3px 4px rgba(0, 0, 0, 0.65),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 3px 0 rgba(36, 26, 18, 0.18),
+    0 5px 8px rgba(0, 0, 0, 0.18);
+}
+/* 有护盾时血条右侧的盾牌图标（不显示数值） */
+.hud-shield-icon {
+  flex-shrink: 0;
+  margin-left: 6px;
+  font-size: 20px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
 
 /* 3) 行动力行：大/小菱形水晶（蓝→黄；负数红→白）+ 数值 */
 .hud-stam {

@@ -20,6 +20,7 @@ import { getTile, isOuterRef, neighborRefs } from '../../core/TileAccess.js';
 import { normalizeTerrain } from '../terrains.js';
 import { produce, CHANNEL, hasProduceBonus, grantProduceBonus, SUNFLOWER_ID } from '../../systems/ProduceSystem.js';
 import { hasBook } from '../../systems/GrimoireUtil.js';
+import { isSuppressed } from '../../systems/SuppressSystem.js';
 import { gainVehicle } from '../../systems/VehicleSystem.js';
 import {
   defineField, afterStorageChange, eachOwnTile, flagKey, ITEMS, refreshTile, registerSelfHook, stateOf, tileOf, toast,
@@ -168,7 +169,8 @@ export const MushroomField = defineField({
       const tile = tileOf(gs, tileRef ?? tileIdx);
       if (tile) stateOf(tile).mushroomStored = mushroomStoredOf(tile);
       // 快速适应力：【放置时】储存蘑菇*2（视为一次产出，可触发异色/产出时）
-      if (tile && hasBook(gs, 'grimoire_quick_adapt')) {
+      // 这是特性，不是魔导书直接效果：田块被【压制】时不触发。
+      if (tile && hasBook(gs, 'grimoire_quick_adapt') && !isSuppressed(gs, tileRef ?? tileIdx)) {
         const ref = tileRef ?? tileIdx;
         if (hasBook(gs, 'grimoire_color_mushroom')) growMixedMushrooms(gs, ref, tile, 2);
         else {
