@@ -23,7 +23,7 @@
 //
 // 所有调用方都不应直接 addItem 产出作物，统一走本模块，避免遗漏【产出时】。
 
-import { getTile, neighborRefs, playerRef } from '../core/TileAccess.js';
+import { getTile, neighborRefs, neighborRefs8, playerRef } from '../core/TileAccess.js';
 import { ITEMS } from '../data/items.js';
 import { Random } from '../core/Random.js';
 import { devLog } from '../core/Logger.js';
@@ -33,6 +33,7 @@ import { HookDispatcher } from '../core/HookDispatcher.js';
 import { isSuppressed } from './SuppressSystem.js';
 import { rollBlueMutation } from './BlueBreathSystem.js';
 import { normalizeTerrain } from '../data/terrains.js';
+import { hasBook } from './GrimoireUtil.js';
 
 export const CHANNEL = { BAG: 'bag', STORE: 'store', VALUE: 'value', NONE: 'none' };
 export const SUNFLOWER_ID = 'item_sunflower';
@@ -42,7 +43,8 @@ const MAX_RECURSION = 60;
 
 /** 相邻格（4 方向）是否有水面地形 */
 export function hasAdjacentWater(gs, ref) {
-  for (const nRef of neighborRefs(gs, ref)) {
+  const refs = hasBook(gs, 'grimoire_watering') ? neighborRefs8(gs, ref) : neighborRefs(gs, ref);
+  for (const nRef of refs) {
     const nTile = getTile(gs, nRef);
     if (nTile && normalizeTerrain(nTile.terrain) === 'terrain_water') return true;
   }
@@ -80,22 +82,30 @@ export function clearExpiredProduceBonus(gs) {
 }
 
 /** 背包产出（逐件判定蓝息变异） */
-function addToBagWithMutation(gs, ref, itemId, qty) {
+function addToBagWithMutation(gs, ref, itemId, qty, value = undefined) {
   let normal = 0;
   let blue = 0;
   for (let i = 0; i < qty; i += 1) {
     if (rollBlueMutation(gs, ref, itemId)) blue += 1;
     else normal += 1;
   }
-  if (normal > 0) addItem(gs, itemId, normal);
-  if (blue > 0) addItem(gs, itemId, blue, { tags: ['湛蓝', '违禁品'] });
+  const extra = value !== undefined ? { value } : {};
+  if (normal > 0) addItem(gs, itemId, normal, extra);
+  if (blue > 0) addItem(gs, itemId, blue, { ...extra, tags: ['湛蓝', '违禁品'] });
   return qty;
 }
 
 /** 取走储存作物入背包：逐件判定蓝息变异 */
 export function takeStoredToBag(gs, ref, itemId, qty) {
   if (!Number.isFinite(qty) || qty <= 0) return 0;
-  return addToBagWithMutation(gs, ref, itemId, qty);
+  const n = addToBagWithMutation(gs, ref, itemId, qty);
+  // 星光点点：取走蓝星果时逐颗 3% 获得蓝星果田块（直接进背包，不视为产出）
+  if (itemId === 'item_blue_starfruit' && hasBook(gs, 'grimoire_starlight')) {
+    for (let i = 0; i < n; i += 1) {
+      if (Random.chance(0.03)) addItem(gs, 'facility_blue_star_fruit', 1);
+    }
+  }
+  return n;
 }
 
 /**
@@ -115,7 +125,7 @@ export function takeStoredToBag(gs, ref, itemId, qty) {
 export function produce(gs, opts) {
   const {
     ref, itemId, qty = 1, channel = CHANNEL.BAG, apply = null,
-    mutate = true, bonus = true, depth = 0,
+    mutate = true, bonus = true, depth = 0, value = undefined,
   } = opts || {};
   if (!itemId || !Number.isFinite(qty) || qty <= 0) return 0;
   // 被【压制】的田块：全部特性失效（日初 / 日末 / 受祝福 / 进入等所有产出路径统一拦截）
@@ -128,7 +138,9 @@ export function produce(gs, opts) {
   if (channel === CHANNEL.STORE) {
     applied = typeof apply === 'function' ? Math.max(0, apply(qty)) : 0;
   } else {
-    applied = mutate ? addToBagWithMutation(gs, ref, itemId, qty) : addItem(gs, itemId, qty);
+    applied = mutate
+      ? addToBagWithMutation(gs, ref, itemId, qty, value)
+      : addItem(gs, itemId, qty, value !== undefined ? { value } : {});
   }
   if (applied <= 0) return 0; // 储存已满 → 没有实际产出，不算
   HookDispatcher.fire('onProduce', { gs, ref, itemId, qty: applied, channel });

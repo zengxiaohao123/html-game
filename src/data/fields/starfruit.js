@@ -7,6 +7,8 @@
 
 import { HookDispatcher } from '../../core/HookDispatcher.js';
 import { produce } from '../../systems/ProduceSystem.js';
+import { hasBook } from '../../systems/GrimoireUtil.js';
+import { isSuppressed } from '../../systems/SuppressSystem.js';
 import {
   defineField, eachOwnTile, refreshTile, registerSelfHook, stateOf, tileOf, toast,
 } from './fieldKit.js';
@@ -25,7 +27,16 @@ export function starfruitGrowthOf(tile) {
 /** 增加成长值并结算；返回本次获得杨桃数量 */
 export function addStarfruitGrowth(gs, ref, tile, amount) {
   const cs = stateOf(tile);
-  cs.starfruitGrowth = starfruitGrowthOf(tile) + amount;
+  let gain = Number(amount) || 0;
+  if (hasBook(gs, 'grimoire_star_sour')) {
+    // 南游北历：只看田块自身的 buff/debuff；+50% 与 -50% 在同一乘区加减
+    const hasBuff = cs.helpBuffDay === gs.day
+      || (tile.states || []).some((s) => s?.type === 'buff');
+    const hasDebuff = isSuppressed(gs, ref)
+      || (tile.states || []).some((s) => s?.type === 'debuff');
+    gain *= 1 + (hasBuff ? 0.5 : 0) - (hasDebuff ? 0.5 : 0);
+  }
+  cs.starfruitGrowth = starfruitGrowthOf(tile) + gain;
   let gained = 0;
   while (cs.starfruitGrowth >= STARFRUIT_THRESHOLD) {
     cs.starfruitGrowth = STARFRUIT_RESET;

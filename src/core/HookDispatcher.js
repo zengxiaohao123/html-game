@@ -37,6 +37,7 @@ export const HOOK_TYPES = [
   'onCraft',           // 合成或加工时（巧手：25% 返原材料）
   'onUseItem',         // 使用时（草药、初级肥料等消耗道具）
   'onHeal',            // 角色回复生命值时（艾草田块）
+  'onHealUnit',        // 任意角色/生物被治疗时（可追溯治疗者，不息的疗愈）
   'onCreatureDefeated',// 生物被击败时
   'onCreatureAdded',   // 生物增加时（玉米田块）
   'onEventResolve',    // 事件/选项结算时

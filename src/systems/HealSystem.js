@@ -55,6 +55,19 @@ export function healUnit(gs, unit, amount, opts = {}) {
     reason: opts.source || 'heal',
   });
 
+  // 【角色治疗时】—— 可追溯到治疗者（天赋/技能），目标可为角色或生物
+  if (gs) {
+    HookDispatcher.fire('onHealUnit', {
+      gs,
+      target: unit,
+      healer,
+      amount: actual,
+      healed: rawHeal,
+      overheal,
+      source: opts.source || 'heal',
+    });
+  }
+
   // 【角色回复生命值时】—— 任意途径都算；满血溢出也视为受到治疗
   if (gs && unit === gs.player) {
     HookDispatcher.fire('onHeal', {

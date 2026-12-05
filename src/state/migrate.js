@@ -396,6 +396,15 @@ export function migrateGS(loadedGs) {
   if (typeof loadedGs.minesNextId !== 'number' || !Number.isFinite(loadedGs.minesNextId)) {
     loadedGs.minesNextId = 1;
   }
+  if (!Array.isArray(loadedGs.projectiles)) loadedGs.projectiles = [];
+  if (typeof loadedGs.projectilesNextId !== 'number' || !Number.isFinite(loadedGs.projectilesNextId)) {
+    loadedGs.projectilesNextId = 1;
+  }
+  if (!Array.isArray(loadedGs.violetResiduals)) loadedGs.violetResiduals = [];
+  if (!Array.isArray(loadedGs.sorrelSuppressedToday)) loadedGs.sorrelSuppressedToday = [];
+  if (typeof loadedGs.dandelionValueGained !== 'number') loadedGs.dandelionValueGained = 0;
+  if (typeof loadedGs.dandelionTotemsToday !== 'number') loadedGs.dandelionTotemsToday = 0;
+  if (typeof loadedGs.dandelionTotemDay !== 'number') loadedGs.dandelionTotemDay = loadedGs.day || 1;
   for (const m of loadedGs.mines) {
     if (!isPlainObject(m)) continue;
     if (typeof m.radius !== 'number' || m.radius <= 0) m.radius = 0.35;

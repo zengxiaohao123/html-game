@@ -74,7 +74,8 @@ export function getValueMultiplier(gs, itemId, ctx = {}) {
 }
 
 /**
- * 结算物品价值：round(基础价值 × (1 + Σ倍率))
+ * 结算物品价值：round2(基础价值 × (1 + Σ倍率))
+ * 口径（2026-12-05 用户确认）：价值、价格以两位小数参与计算；UI 显示时四舍五入取整。
  * @param {object} gs
  * @param {string} itemId
  * @param {object} [opts] { baseValue } 实例价值优先；缺省用 ITEMS[itemId].value
@@ -86,7 +87,12 @@ export function getItemValue(gs, itemId, opts = {}) {
     : Number(ITEMS[itemId]?.value ?? 0);
   if (!Number.isFinite(base)) return 0;
   const mult = getValueMultiplier(gs, itemId, opts.ctx || {});
-  return Math.round(base * (1 + mult));
+  return Math.round(base * (1 + mult) * 100) / 100;
+}
+
+/** UI 展示口径：四舍五入取整，不显示小数 */
+export function displayValue(v) {
+  return Math.round(Number(v) || 0);
 }
 
 export const ValueSystem = {
@@ -96,6 +102,7 @@ export const ValueSystem = {
   matchingValueSources,
   getValueMultiplier,
   getItemValue,
+  displayValue,
 };
 
 export default ValueSystem;

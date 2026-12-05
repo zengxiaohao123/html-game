@@ -326,7 +326,7 @@ class StorageBoxWindow {
           lineHeight: '12px', color: '#a06010', fontWeight: '700',
           textShadow: '0 0 2px #fff', pointerEvents: 'none',
         },
-        text: String(unitPrice),
+        text: String(Math.round(unitPrice)),
         parent: slot,
       });
       // 右下角：数量
@@ -339,7 +339,7 @@ class StorageBoxWindow {
         text: String(slotData.qty),
         parent: slot,
       });
-      slot.title = `${def.name || slotData.itemId} ×${slotData.qty}（单价 ${unitPrice}）`;
+      slot.title = `${def.name || slotData.itemId} ×${slotData.qty}（单价 ${Math.round(unitPrice)}）`;
 
       slot.addEventListener('mousedown', (e) => e.stopPropagation());
       slot.addEventListener('click', (e) => {

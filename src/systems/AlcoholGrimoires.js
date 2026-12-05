@@ -1,0 +1,91 @@
+// src/systems/AlcoholGrimoires.js
+// 酒精成瘾：价值+25%（GrimoireValueSystem）、使用酒类行动力+1、特殊 debuff 每日 -8% 价值。
+// 酒类分类尚未建立：按隐藏词条「酒类」预留；没有酒类物品时 debuff 只累积层数。
+import { EventBus } from '../core/EventBus.js';
+import { GE } from '../core/GameEvents.js';
+import { HookDispatcher } from '../core/HookDispatcher.js';
+import { hasBook, hasHiddenTag } from './GrimoireUtil.js';
+import { applyBuff } from './CombatSystem.js';
+import { gainStaminaFlat } from './StaminaSystem.js';
+
+export const ALCOHOL_DEBUFF = 'alcohol_addiction';
+export const ALCOHOL_MAX_STACKS = 7;
+export const ALCOHOL_SOBER_DAYS = 14;
+
+/** 角色 buff 统一挂在 gs.activeBuffs（不是 gs.player.activeBuffs） */
+function playerBuffs(gs) {
+  return Array.isArray(gs.activeBuffs) ? gs.activeBuffs : [];
+}
+
+function removePlayerBuff(gs, buffId) {
+  const list = playerBuffs(gs);
+  const idx = list.findIndex((b) => b.id === buffId);
+  if (idx < 0) return;
+  list.splice(idx, 1);
+  EventBus.emit(GE.BUFF_REMOVED, { buffId, target: gs.player });
+}
+
+export function drinkAlcohol(gs) {
+  if (!hasBook(gs, 'grimoire_alcohol')) return;
+  const b = playerBuffs(gs).find((x) => x.id === ALCOHOL_DEBUFF);
+  if (!b) return;
+  b.params = {
+    ...(b.params || {}), stacks: 0, soberDays: 0, lastDrinkDay: gs.day,
+    remainingSoberDays: ALCOHOL_SOBER_DAYS,
+  };
+  gainStaminaFlat(gs, 1, { reason: 'alcohol' }); // 使用酒后行动力额外 +1
+  EventBus.emit(GE.BUFF_APPLIED, { buffId: ALCOHOL_DEBUFF, target: gs.player, refreshed: true });
+  EventBus.emit(GE.STAT_CHANGE);
+}
+
+/** 获得魔导书时挂上；每日开始时叠层、戒酒倒计时 */
+export function tickAlcoholAddiction(gs, { acquired = false } = {}) {
+  if (!gs?.player) return;
+  const owned = hasBook(gs, 'grimoire_alcohol');
+  let b = playerBuffs(gs).find((x) => x.id === ALCOHOL_DEBUFF);
+  if (!owned) {
+    if (b) removePlayerBuff(gs, ALCOHOL_DEBUFF);
+    return;
+  }
+  if (!b) {
+    applyBuff({
+      buffId: ALCOHOL_DEBUFF,
+      target: gs.player,
+      gs,
+      duration: 99,
+      params: { stacks: 0, soberDays: 0, lastDrinkDay: 0, remainingSoberDays: ALCOHOL_SOBER_DAYS },
+    });
+    b = playerBuffs(gs).find((x) => x.id === ALCOHOL_DEBUFF);
+  }
+  if (!b) return;
+  const p = b.params || (b.params = {});
+  if (acquired) return; // 获得当天不额外叠层
+  // 连续 14 天不喝酒 → 消除（喝酒当天由 drinkAlcohol 重置，次日起每天 +1）
+  p.soberDays = Math.min(ALCOHOL_SOBER_DAYS, (Number(p.soberDays) || 0) + 1);
+  if (p.soberDays >= ALCOHOL_SOBER_DAYS) {
+    removePlayerBuff(gs, ALCOHOL_DEBUFF);
+    EventBus.emit(GE.TOAST_SHOW, { text: '🍺 连续 14 天未喝酒，酒精成瘾已消除', duration: 2400 });
+    return;
+  }
+  p.stacks = Math.min(ALCOHOL_MAX_STACKS, (Number(p.stacks) || 0) + 1);
+  p.remainingSoberDays = Math.max(0, ALCOHOL_SOBER_DAYS - (Number(p.soberDays) || 0));
+  EventBus.emit(GE.BUFF_APPLIED, { buffId: ALCOHOL_DEBUFF, target: gs.player, refreshed: true });
+  EventBus.emit(GE.STAT_CHANGE);
+}
+
+export function registerAlcoholGrimoires() {
+  HookDispatcher.register('onDailyStart', ({ gs }) => tickAlcoholAddiction(gs));
+  HookDispatcher.register('onUseItem', ({ gs, itemId }) => {
+    if (!hasBook(gs, 'grimoire_alcohol')) return;
+    if (!hasHiddenTag(itemId, '酒类')) return;
+    drinkAlcohol(gs);
+  });
+}
+
+export const AlcoholGrimoires = {
+  ALCOHOL_DEBUFF,
+  drinkAlcohol,
+  tickAlcoholAddiction,
+  registerAlcoholGrimoires,
+};
+export default AlcoholGrimoires;

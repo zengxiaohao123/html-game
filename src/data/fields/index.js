@@ -18,6 +18,7 @@ import { LavenderField } from './lavender.js';
 import { SunflowerField } from './sunflower.js';
 import { HopsField } from './hops.js';
 import { PumpkinField } from './pumpkin.js';
+import { FoolField } from './fool.js';
 import { StarfruitField } from './starfruit.js';
 import { MushroomField } from './mushroom.js';
 import { BlackberryField } from './blackberry.js';
@@ -41,6 +42,7 @@ export const FIELD_DEFS = [
   SunflowerField,
   HopsField,
   PumpkinField,
+  FoolField,
   StarfruitField,
   MushroomField,
   BlackberryField,
@@ -51,6 +53,6 @@ export const FIELD_DEFS = [
 export {
   WheatField, PotatoField, TulipField, StrawberryField, PeaField, CornField,
   CabbageField, WildSeedField, DandelionField, GhostGrassField, MugwortField,
-  RiceField, LavenderField, SunflowerField, HopsField, PumpkinField,
+  RiceField, LavenderField, SunflowerField, HopsField, PumpkinField, FoolField,
   StarfruitField, MushroomField, BlackberryField, SorrelField, BlueStarFruitField,
 };

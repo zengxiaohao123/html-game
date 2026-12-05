@@ -12,6 +12,8 @@ import { contentEntries } from '../../core/TileAccess.js';
 import { syncPumpkin } from '../../systems/PassiveItemSystem.js';
 import { isSuppressed } from '../../systems/SuppressSystem.js';
 import { defineField, getTile, isMine, refreshTile, toast } from './fieldKit.js';
+import { hasBook } from '../../systems/GrimoireUtil.js';
+import { clearPlayerDebuffs, clearTileDebuffs } from '../../systems/DebuffUtil.js';
 
 export const GhostGrassField = defineField({
   id: 'facility_ghost_grass',
@@ -35,15 +37,22 @@ export const GhostGrassField = defineField({
     HookDispatcher.register('onBlessed', ({ gs, tileIdx, tileRef }) => {
       const ref = tileRef ?? tileIdx;
       if (!isMine(gs, ref, this.id)) return;
-      if (isSuppressed(gs, ref)) return; // 【压制】禁用该地块所有特性
+      const eternal = hasBook(gs, 'grimoire_blessed_birth');
+      // 降生：本特性永远不会失效；其余情况仍受特性失效影响
+      if (!eternal && isSuppressed(gs, ref)) return;
       const tile = getTile(gs, ref);
       const st = tile.contentState || (tile.contentState = {});
       if (!st.ghostStored) return;
       const n = (st.ghostBlessCountToday || 0) + 1;
-      const gain = Math.max(0, 12 - 2 * (n - 1));   // 第 1 次 +12，第 2 次 +10，第 3 次 +8 …
+      const base = eternal ? 16 : 12;
+      const gain = Math.max(0, base - 2 * (n - 1));   // 第 1 次 +16/+12，第 2 次起每次 -2
       st.ghostValue = (st.ghostValue || 12) + gain;
       st.ghostBlessCountToday = n;
       st.ghostBlessedToday = true;
+      if (eternal) {
+        const cleaned = clearTileDebuffs(gs, tile, ref) + clearPlayerDebuffs(gs);
+        if (cleaned > 0) toast(`🌙 降生：解除 ${cleaned} 个 debuff`, 1600);
+      }
       toast(`✨ 幽怜草价值 +${gain} → ${st.ghostValue}`, 1800);
       refreshTile(gs, ref);
     }, this);
@@ -58,11 +67,17 @@ export const GhostGrassField = defineField({
         if (isSuppressed(gs, ref)) continue;
         const st = t.contentState || (t.contentState = {});
         if (st.ghostStored && st.ghostBlessedToday === false) {
-          t.contentId = null;
-          t.contentState = {};
-          refreshTile(gs, ref);
-          syncPumpkin(gs); // A-12：储存作物数 -1
-          toast('🌙 昨日未受祝福，幽怜草枯萎了', 2000);
+          // 我见犹怜：枯萎判定真正生效前，每块仅 1 次自动阻止
+          if (hasBook(gs, 'grimoire_pity') && !st.ghostPityUsed) {
+            st.ghostPityUsed = true;
+            toast('🌿 我见犹怜：本日阻止枯萎（每块仅1次）', 2000);
+          } else {
+            t.contentId = null;
+            t.contentState = {};
+            refreshTile(gs, ref);
+            syncPumpkin(gs); // A-12：储存作物数 -1
+            toast('🌙 昨日未受祝福，幽怜草枯萎了', 2000);
+          }
         }
         // 新的一天重置本日计数
         st.ghostBlessCountToday = 0;

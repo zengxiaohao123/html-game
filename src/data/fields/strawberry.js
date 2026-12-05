@@ -13,8 +13,11 @@ import { isSuppressed } from '../../systems/SuppressSystem.js';
 import {
   afterStorageChange, defineField, flagKey, getTile, isMine, registerSelfHook, stateOf, toast,
 } from './fieldKit.js';
+import {
+  strawberryCapacity, recordStrawberryProduction, STRAWBERRY_BASE_CAP,
+} from '../../systems/StrawberryGrimoires.js';
 
-export const STRAWBERRY_MAX = 5;
+export const STRAWBERRY_MAX = STRAWBERRY_BASE_CAP;
 
 export const StrawberryField = defineField({
   id: 'facility_strawberry',
@@ -32,14 +35,16 @@ export const StrawberryField = defineField({
       if (tile.dailyFlags[key]) return;
       tile.dailyFlags[key] = true;
       const state = stateOf(tile);
-      produce(gs, {
+      const cap = strawberryCapacity(gs);
+      const added = produce(gs, {
         ref, itemId: 'item_strawberry', qty: 1, channel: CHANNEL.STORE,
         apply: (k) => {
           const before = state.strawberryStored || 0;
-          state.strawberryStored = Math.min(STRAWBERRY_MAX, before + k);
+          state.strawberryStored = Math.min(cap, before + k);
           return state.strawberryStored - before;
         },
       });
+      if (added > 0) recordStrawberryProduction(gs, ref, added);
       afterStorageChange(gs, ref);
     }, this);
 
@@ -55,18 +60,21 @@ export const StrawberryField = defineField({
       const state = stateOf(tile);
       const rnd = Math.floor(Math.random() * 4) + 2; // 2~5
       let actuallyAdded = 0;
+      const cap = strawberryCapacity(gs);
       produce(gs, {
         ref, itemId: 'item_strawberry', qty: rnd, channel: CHANNEL.STORE,
         apply: (k) => {
           const before = state.strawberryStored || 0;
-          state.strawberryStored = Math.min(STRAWBERRY_MAX, before + k);
+          state.strawberryStored = Math.min(cap, before + k);
           const a = state.strawberryStored - before;
           actuallyAdded += a;
           return a;
         },
       });
-      if (actuallyAdded > 0) toast(`✨ 祝福储存 +${actuallyAdded} 草莓（上限 ${STRAWBERRY_MAX}）`, 2000);
-      else toast(`🍓 储存已满（${STRAWBERRY_MAX}/${STRAWBERRY_MAX}），本次不产出`, 2000);
+      if (actuallyAdded > 0) {
+        recordStrawberryProduction(gs, ref, actuallyAdded);
+        toast(`✨ 祝福储存 +${actuallyAdded} 草莓（上限 ${cap}）`, 2000);
+      } else toast(`🍓 储存已满（${cap}/${cap}），本次不产出`, 2000);
       afterStorageChange(gs, ref);
     });
   },

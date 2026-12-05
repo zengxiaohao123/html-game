@@ -98,15 +98,21 @@ export function capture(gs) {
   base.blessingQueue = [];
   delete base.blessLockUntilMs;
 
+  // 投射物是实时实体，不写入日初基线
+  base.projectiles = [];
+  base.projectilesNextId = 1;
+
   // 【蓝息】动态光环：从基数账本里移除该来源，避免把临时加成写进日初基线
   // （悲伤的南瓜等其它来源保持原样；移除时严格回到基数，不会留下取整误差）
   if (base.player) {
     clearStatBonus(base.player, STAT_BONUS.BLUE_AURA);
+    clearStatBonus(base.player, STAT_BONUS.HELP);
     delete base._blueAura;
   }
   for (const c of base.creatures || []) {
     if (!isPlainObject(c)) continue;
     clearStatBonus(c, STAT_BONUS.BLUE_AURA);
+    clearStatBonus(c, STAT_BONUS.VIOLET);
     delete c._blueAura;
   }
 

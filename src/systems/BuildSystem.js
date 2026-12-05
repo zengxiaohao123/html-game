@@ -319,8 +319,14 @@ export function placeContent(gs, refOrIdx, contentId) {
       gs, tileIdx: isFence ? null : ref, tileRef: ref, oldContentId, newContentId: contentId,
     });
   }
-  // 旧的内容状态（郁金香价值 / 蒲公英储存 / 幽怜草价值…）必须清空
-  tile.contentState = {};
+  // 旧的内容状态（郁金香价值 / 蒲公英储存 / 幽怜草价值…）必须清空；
+  // 但【压制】是施加在「地块」上的负面状态：审判压制的空地块后来放了新内容，
+  // 本日内仍然处于压制，因此单独保留压制计时字段。
+  const _prevCs = tile.contentState || {};
+  const _keep = {};
+  if (typeof _prevCs.suppressUntilDay === 'number') _keep.suppressUntilDay = _prevCs.suppressUntilDay;
+  if (typeof _prevCs.suppressTurns === 'number') _keep.suppressTurns = _prevCs.suppressTurns;
+  tile.contentState = _keep;
 
   // ── 放置新内容 ──
   tile.contentId = contentId;

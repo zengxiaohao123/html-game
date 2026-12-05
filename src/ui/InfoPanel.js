@@ -33,13 +33,18 @@ import { POTIONS } from '../data/potions.js';
 import { getBuff } from '../data/buffs.js';
 import { ITEMS, GLOSSARY } from '../data/items.js';
 import { getTerrain, normalizeTerrain } from '../data/terrains.js';
-import { playerRef, refsEqual, refXY, getTile, isEffectiveOuterRef } from '../core/TileAccess.js';
+import { playerRef, refsEqual, refXY, getTile, isEffectiveOuterRef, effectivePathRefs } from '../core/TileAccess.js';
 import { createEl, qs, iconEl } from './dom.js';
 import { renderTraitBadges, renderContentRows } from './TraitBadges.js';
 import { fieldContentRows } from '../data/fieldTraits.js';
 import { renderTermText } from './TermText.js';
 import { isSuppressed } from '../systems/SuppressSystem.js';
 import { isInBlueBreath } from '../systems/BlueBreathSystem.js';
+import { violetTempTraitsFor } from '../systems/VioletGrimoires.js';
+import { hasBook } from '../systems/GrimoireUtil.js';
+import { cornCannonReady, fireCornCannon, CORN_CANNON_CD } from '../systems/CornGrimoires.js';
+import { pardonReady, pardonRemainingDays, pardonBlackberry, PARDON_COST } from '../systems/BlackwalnutGrimoires.js';
+import { startCustom } from '../systems/ItemTargeting.js';
 import { PUMPKIN_THRESHOLD } from '../data/fields/pumpkin.js';
 import { STARFRUIT_THRESHOLD, STARFRUIT_GAIN } from '../data/fields/starfruit.js';
 import {
@@ -494,12 +499,30 @@ export class InfoPanel {
     if (ITEMS[contentId]?.tier2 === '田块' && gs) {
       const cs = (ref !== undefined && ref !== null) ? (getTile(gs, ref)?.contentState || {}) : {};
       const suppressed = (ref !== undefined && ref !== null) && isSuppressed(gs, ref);
-      const extraTraits = (ref !== undefined && ref !== null && Number(cs.produceBonusDay) === Number(gs.day))
-        ? [{
-            text: '✨ 向日葵给予的【产出时】临时特性：本次产量 +1（10% 概率获得向日葵 ×1）',
-            rarity: ITEMS.facility_sunflower?.rarity || 3,
-          }]
-        : [];
+      const extraTraits = [];
+      if (ref !== undefined && ref !== null && Number(cs.produceBonusDay) === Number(gs.day)) {
+        extraTraits.push({
+          text: '✨ 向日葵给予的【产出时】临时特性：本次产量 +1（10% 概率获得向日葵 ×1）',
+          rarity: ITEMS.facility_sunflower?.rarity || 3,
+        });
+      }
+      if (ref !== undefined && ref !== null && Number(cs.helpBuffDay) === Number(gs.day)) {
+        extraTraits.push({
+          text: '🌻 相信着你：地块上的我方角色攻击力 +45%（持续 1 天）',
+          rarity: ITEMS.facility_sunflower?.rarity || 3,
+        });
+      }
+      if (ref !== undefined && ref !== null && cs.miracleTrait?.day === gs.day) {
+        extraTraits.push({
+          text: `🌻 奇迹再现（复制，剩余 ${cs.miracleTrait.usesLeft} 次）：${cs.miracleTrait.text}`,
+          rarity: ITEMS.facility_sunflower?.rarity || 3,
+        });
+      }
+      if (ref !== undefined && ref !== null && !suppressed) {
+        for (const text of violetTempTraitsFor(gs, ref)) {
+          extraTraits.push({ text: `💜 紫罗兰香气：${text}`, rarity: ITEMS.facility_lavender?.rarity || 3 });
+        }
+      }
       renderContentRows(this.bodyWrap, fieldContentRows(gs, contentId, { suppressed, extraTraits, ref }));
       return;
     }
@@ -553,6 +576,12 @@ export class InfoPanel {
     // 有地块内容：标题行（图标 + 名字）+ 词条徽章 + 描述。
     // 无地块内容：不渲染地形（地形只在「状态」tab），只保留下方「前往 / 无法抵达」基本功能选项。
     if (contentId) this._renderContentHead(contentId, gs, ref);
+    else if (ref !== undefined && ref !== null && !isSuppressed(gs, ref)) {
+      const lines = violetTempTraitsFor(gs, ref);
+      for (const text of lines) {
+        renderTermText(this.bodyWrap, `💜 紫罗兰香气（临时特性）：${text}`, { tag: 'div', class: 'facility-desc-row' });
+      }
+    }
     if (opts.afterHead) opts.afterHead();
     // 新田块运行信息（成长值 / 水面特性 / 储存 / 产出时）：只读展示；buff/debuff 归状态页
     if (contentId) this._renderFieldStatus(tile, contentId, gs, ref);
@@ -565,6 +594,7 @@ export class InfoPanel {
       'facility_tulip', 'facility_dandelion', 'facility_ghost_grass',
       'facility_henhouse', 'facility_slimehouse', 'facility_pumpkin',
       'facility_hops', 'facility_mushroom', 'facility_blue_star_fruit',
+      'facility_fool', 'facility_corn', 'facility_blackberry',
     ]);
     if (contentId && FACILITIES_WITH_OPTIONS.has(contentId)) {
       const onTile = refsEqual(playerRef(gs), ref); // 玩家是否身处该格（含生效小径格）
@@ -572,10 +602,12 @@ export class InfoPanel {
       const suppressedNow = ref !== undefined && ref !== null && isSuppressed(gs, ref);
       // L-04：功能选项区仅在「身处该格」或「该设施存在随时可用的选项」时渲染。
       //   郁金香为随时可采摘/查看；鸡舍/史莱姆屋随时开关门；其余储存类要求身处该格。
+      const grimoireOption = (contentId === 'facility_corn' && hasBook(gs, 'grimoire_corn_cannon'))
+        || (contentId === 'facility_blackberry' && hasBook(gs, 'grimoire_pardon'));
       const REMOTE_OPTION_FACILITIES = new Set([
         'facility_tulip', 'facility_henhouse', 'facility_slimehouse',
       ]);
-      const showSection = onTile || REMOTE_OPTION_FACILITIES.has(contentId);
+      const showSection = onTile || REMOTE_OPTION_FACILITIES.has(contentId) || grimoireOption;
 
       if (showSection) {
         createEl('div', { style: { marginTop: '12px', textAlign: 'center' }, parent: this.bodyWrap });
@@ -619,6 +651,8 @@ export class InfoPanel {
         }
       }
       }
+
+      this._renderGrimoireOptions(gs, ref, tile, contentId, onTile);
 
       // "前往"按钮在下面统一渲染（任何格都能前往，§7）
     }
@@ -939,6 +973,54 @@ export class InfoPanel {
   }
 
   /** 收获滑动条（§16.4：较大，可占两行高度） */
+  /** 魔导书直接给予的功能选项（不受特性失效影响） */
+  _renderGrimoireOptions(gs, ref, tile, contentId, onTile) {
+    if (contentId === 'facility_corn' && hasBook(gs, 'grimoire_corn_cannon')) {
+      const cd = Number(tile.contentState?.cornCannonCd) || 0;
+      const ready = cornCannonReady(gs, ref);
+      const btn = createEl('button', {
+        class: 'action-btn',
+        style: { width: '100%', fontSize: '13px', background: ready ? '#ffe4c4' : '#eee', marginBottom: '6px' },
+        text: ready ? '🔥 开火（消耗3玉米）' : (cd > 0 ? `🔥 开火冷却中（剩余 ${cd} 回合）` : '🔥 开火（玉米不足）'),
+        disabled: !ready,
+        parent: this.bodyWrap,
+        onclick: () => {
+          if (!cornCannonReady(gs, ref)) return;
+          const valid = [];
+          for (const t of gs.map.outerTiles) valid.push(t.idx);
+          for (const r of effectivePathRefs(gs)) valid.push(r);
+          startCustom(gs, {
+            valid,
+            label: '玉米加农炮：点击目标位置',
+            onTile: (g, target) => {
+              const c = refXY(g, target);
+              if (!c) return;
+              fireCornCannon(g, ref, c.x + 0.5, c.y + 0.5);
+              this._renderBody();
+            },
+          });
+        },
+      });
+      btn.title = `冷却 ${CORN_CANNON_CD} 回合；半径 0.75m，只伤害敌人`;
+    }
+
+    if (contentId === 'facility_blackberry' && hasBook(gs, 'grimoire_pardon')) {
+      const remain = pardonRemainingDays(gs, ref);
+      const ready = pardonReady(gs, ref);
+      createEl('button', {
+        class: 'action-btn',
+        style: { width: '100%', fontSize: '13px', background: ready ? '#f3e5ff' : '#eee', marginBottom: '6px' },
+        text: remain > 0 ? `✝️ 赦免冷却中（剩余 ${remain} 天）` : `✝️ 赦免（消耗 ${PARDON_COST} 金币）`,
+        disabled: !ready,
+        parent: this.bodyWrap,
+        onclick: () => {
+          if (!pardonReady(gs, ref)) return;
+          if (pardonBlackberry(gs, ref)) this._renderBody();
+        },
+      });
+    }
+  }
+
   /** 储存类田块的统一入口：只显示「查看储存」选项，不在信息区暴露箱内数量 */
   _renderStorageOption(gs, ref, tile, onTile, suppressedNow) {
     const meta = storageMetaOf(tile.contentId);
@@ -1231,7 +1313,9 @@ export class InfoPanel {
         parent: this.bodyWrap,
       });
       createEl('span', { text: `${def?.emoji || '❓'} `, parent: row });
-      renderTermText(row, `${termLabel(name)}${meta ? ` ${meta}` : ''}：${stateMeaning(name, def?.description)}`);
+      const sober = b.id === 'alcohol_addiction' && Number.isFinite(Number(b.params?.remainingSoberDays))
+        ? `（剩余 ${Number(b.params.remainingSoberDays)} 天）` : '';
+      renderTermText(row, `${termLabel(name)}${meta ? ` ${meta}` : ''}：${stateMeaning(name, def?.description)}${sober}`);
     }
 
     // 结界【蓝息】施加在角色身上的 buff（按所在格中心点判定）

@@ -175,6 +175,11 @@
     "🛻",
     ""
   ],
+  "VEH-016": [
+    "item_walking_mushroom",
+    "🍄",
+    ""
+  ],
   "FAC-001": [
     "facility_home",
     "🏠",
@@ -490,6 +495,246 @@
     "📖",
     ""
   ],
+  "ITM-BK-016": [
+    "grimoire_sweet",
+    "📕",
+    ""
+  ],
+  "ITM-BK-017": [
+    "grimoire_twinstar",
+    "📕",
+    ""
+  ],
+  "ITM-BK-018": [
+    "grimoire_twinlotus",
+    "📕",
+    ""
+  ],
+  "ITM-BK-019": [
+    "grimoire_pea_shooter",
+    "📗",
+    ""
+  ],
+  "ITM-BK-020": [
+    "grimoire_pea_double",
+    "📗",
+    ""
+  ],
+  "ITM-BK-021": [
+    "grimoire_hybrid_pea",
+    "📗",
+    ""
+  ],
+  "ITM-BK-022": [
+    "grimoire_delicate_balance",
+    "📙",
+    ""
+  ],
+  "ITM-BK-023": [
+    "grimoire_uninvited_guest",
+    "📙",
+    ""
+  ],
+  "ITM-BK-024": [
+    "grimoire_corn_cannon",
+    "📙",
+    ""
+  ],
+  "ITM-BK-025": [
+    "grimoire_swift_strike",
+    "📙",
+    ""
+  ],
+  "ITM-BK-026": [
+    "grimoire_peel_layers",
+    "📙",
+    ""
+  ],
+  "ITM-BK-027": [
+    "grimoire_lucky_cabbage",
+    "📙",
+    ""
+  ],
+  "ITM-BK-028": [
+    "grimoire_pity",
+    "📘",
+    ""
+  ],
+  "ITM-BK-029": [
+    "grimoire_blessed_birth",
+    "📘",
+    ""
+  ],
+  "ITM-BK-030": [
+    "grimoire_rainbow_future",
+    "📘",
+    ""
+  ],
+  "ITM-BK-031": [
+    "grimoire_drifting_wind",
+    "📒",
+    ""
+  ],
+  "ITM-BK-032": [
+    "grimoire_northern_journey",
+    "📒",
+    ""
+  ],
+  "ITM-BK-033": [
+    "grimoire_spirit_wind",
+    "📒",
+    ""
+  ],
+  "ITM-BK-034": [
+    "grimoire_long_watch",
+    "📗",
+    ""
+  ],
+  "ITM-BK-035": [
+    "grimoire_gentle_care",
+    "📗",
+    ""
+  ],
+  "ITM-BK-036": [
+    "grimoire_endless_healing",
+    "📗",
+    ""
+  ],
+  "ITM-BK-037": [
+    "grimoire_violet_courtyard",
+    "📓",
+    ""
+  ],
+  "ITM-BK-038": [
+    "grimoire_violet_loyalty",
+    "📓",
+    ""
+  ],
+  "ITM-BK-039": [
+    "grimoire_violet_elegy",
+    "📓",
+    ""
+  ],
+  "ITM-BK-040": [
+    "grimoire_believe",
+    "📘",
+    ""
+  ],
+  "ITM-BK-041": [
+    "grimoire_miracle",
+    "📘",
+    ""
+  ],
+  "ITM-BK-042": [
+    "grimoire_encore",
+    "📘",
+    ""
+  ],
+  "ITM-BK-043": [
+    "grimoire_watering",
+    "📙",
+    ""
+  ],
+  "ITM-BK-044": [
+    "grimoire_limited_brew",
+    "📙",
+    ""
+  ],
+  "ITM-BK-045": [
+    "grimoire_alcohol",
+    "📙",
+    ""
+  ],
+  "ITM-BK-046": [
+    "grimoire_steady_pumpkin",
+    "📙",
+    ""
+  ],
+  "ITM-BK-047": [
+    "grimoire_happy_pumpkin",
+    "📙",
+    ""
+  ],
+  "ITM-BK-048": [
+    "grimoire_fool",
+    "📙",
+    ""
+  ],
+  "ITM-BK-049": [
+    "grimoire_star_heart",
+    "📗",
+    ""
+  ],
+  "ITM-BK-050": [
+    "grimoire_star_row",
+    "📗",
+    ""
+  ],
+  "ITM-BK-051": [
+    "grimoire_star_sour",
+    "📗",
+    ""
+  ],
+  "ITM-BK-052": [
+    "grimoire_color_mushroom",
+    "📗",
+    ""
+  ],
+  "ITM-BK-053": [
+    "grimoire_quick_adapt",
+    "📗",
+    ""
+  ],
+  "ITM-BK-054": [
+    "grimoire_tenacity",
+    "📗",
+    ""
+  ],
+  "ITM-BK-055": [
+    "grimoire_dictator",
+    "📙",
+    ""
+  ],
+  "ITM-BK-056": [
+    "grimoire_judgment",
+    "📙",
+    ""
+  ],
+  "ITM-BK-057": [
+    "grimoire_pardon",
+    "📙",
+    ""
+  ],
+  "ITM-BK-058": [
+    "grimoire_rebloom",
+    "📒",
+    ""
+  ],
+  "ITM-BK-059": [
+    "grimoire_overbloom",
+    "📒",
+    ""
+  ],
+  "ITM-BK-060": [
+    "grimoire_purebloom",
+    "📒",
+    ""
+  ],
+  "ITM-BK-061": [
+    "grimoire_starlight",
+    "📘",
+    ""
+  ],
+  "ITM-BK-062": [
+    "grimoire_azure_field",
+    "📘",
+    ""
+  ],
+  "ITM-BK-063": [
+    "grimoire_azure_evolution",
+    "📘",
+    ""
+  ],
   "ITM-COL-001": [
     "collectible_sad_pumpkin",
     "🎃",
@@ -570,6 +815,41 @@
     "💙",
     ""
   ],
+  "PRD-CROP-021": [
+    "item_fire_pea",
+    "🔥",
+    ""
+  ],
+  "PRD-CROP-022": [
+    "item_ice_pea",
+    "❄️",
+    ""
+  ],
+  "PRD-CROP-023": [
+    "item_thunder_pea",
+    "⚡",
+    ""
+  ],
+  "PRD-CROP-024": [
+    "item_giant_pea",
+    "🫛",
+    ""
+  ],
+  "PRD-CROP-025": [
+    "item_red_mushroom",
+    "🍄",
+    ""
+  ],
+  "PRD-CROP-026": [
+    "item_purple_mushroom",
+    "🍄",
+    ""
+  ],
+  "PRD-CROP-027": [
+    "item_fool_melon",
+    "🎃",
+    ""
+  ],
   "FAC-017": [
     "facility_lavender",
     "💜",
@@ -613,6 +893,11 @@
   "FAC-025": [
     "facility_blue_star_fruit",
     "💙",
+    ""
+  ],
+  "FAC-026": [
+    "facility_fool",
+    "🎃",
     ""
   ]
 }

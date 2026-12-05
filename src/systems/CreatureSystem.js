@@ -1154,7 +1154,7 @@ export function isFacilityDoorOpen(gs, tileIdx) {
 export function isCreatureStunned(creature) {
   const buffs = creature?.activeBuffs;
   if (!Array.isArray(buffs)) return false;
-  return buffs.some((b) => b && b.id === 'stunned' && (b.remainingTurns ?? 1) > 0);
+  return buffs.some((b) => b && (b.id === 'stunned' || b.id === 'freeze') && (b.remainingTurns ?? 1) > 0);
 }
 
 /**

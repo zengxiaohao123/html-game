@@ -16,10 +16,69 @@ import { contentEntries, getTile, neighborRefs8 } from '../core/TileAccess.js';
 import { ITEMS } from '../data/items.js';
 import { Random } from '../core/Random.js';
 import { clearExpiredProduceBonus, grantProduceBonus } from './ProduceSystem.js';
-import { applyBlackberrySuppression, isFieldContent, isSuppressed } from './SuppressSystem.js';
+import { applyBlackberrySuppression, isFieldContent, isSuppressed, syncDictatorSuppression } from './SuppressSystem.js';
 import { syncBlueBreath } from './BlueBreathSystem.js';
+import { hasBook } from './GrimoireUtil.js';
+import { pruneRottenStrawberries } from './StrawberryGrimoires.js';
+import { pruneVioletResiduals } from './AllyBonusSystem.js';
+import { fieldContentRows } from '../data/fieldTraits.js';
 
 export const SUNFLOWER_FIELD_ID = 'facility_sunflower';
+
+const CATEGORY_LABELS = {
+  onDailyStart: '【每一日开始时】',
+  onDailyEnd: '【每一日结束时】',
+  onEnter: '【进入时】',
+  onBlessed: '【受祝福时】',
+};
+
+/** 向日葵新魔导书：相信着你 / 奇迹再现（在原始授予之后依次结算） */
+function applySunflowerGrantExtras(gs, targetTile, targetRef = null) {
+  if (!targetTile) return;
+  const cs = targetTile.contentState || (targetTile.contentState = {});
+  if (hasBook(gs, 'grimoire_believe')) {
+    cs.helpBuffDay = gs.day; // 持续 1 天：当天有效
+  }
+  if (hasBook(gs, 'grimoire_miracle')) {
+    // 复制池 = 目标地块当前拥有的全部特性（含魔导书给予/正在失效的）；
+    // 本次刚给予的【产出时】临时特性不在 fieldContentRows 内，天然被排除。
+    const candidates = [];
+    for (const row of fieldContentRows(gs, targetTile.contentId, {
+      ref: targetRef, suppressed: isSuppressed(gs, targetRef),
+    })) {
+      if (row.kind !== 'trait') continue;
+      let category = null;
+      for (const [cat, label] of Object.entries(CATEGORY_LABELS)) {
+        if (row.text.includes(label)) { category = cat; break; }
+      }
+      // 常驻（被动）特性也允许被复制；其 7 次计数无法自然实现，本日结束清除
+      candidates.push({ line: row.text, category });
+    }
+    if (candidates.length) {
+      const pick = candidates[Math.floor(Math.random() * candidates.length)];
+      cs.miracleTrait = { text: pick.line, category: pick.category, usesLeft: 7, day: gs.day };
+    }
+  }
+}
+
+/** 安可：每个向日葵每日限 1 次，重新抽取目标，优先本日未被给予过的田块 */
+function maybeEncore(gs, sunflowerRef) {
+  if (!hasBook(gs, 'grimoire_encore')) return 0;
+  const tile = getTile(gs, sunflowerRef);
+  if (!tile?.contentState) tile.contentState = {};
+  const cs = tile.contentState;
+  if (cs.encoreUsedDay === gs.day) return 0;
+  cs.encoreUsedDay = gs.day;
+  if (Math.random() >= 0.5) return 0;
+  const neighbors = neighborFieldTiles(gs, sunflowerRef);
+  const fresh = neighbors.filter(({ tile: t }) => t.contentState?.produceBonusDay !== gs.day);
+  const pool = fresh.length ? fresh : neighbors;
+  if (!pool.length) return 0;
+  const picked = Random.pick(pool);
+  grantProduceBonus(picked.tile, gs.day);
+  applySunflowerGrantExtras(gs, picked.tile, picked.ref);
+  return 1;
+}
 
 /** 8 邻格中的田块（不含自身） */
 export function neighborFieldTiles(gs, ref) {
@@ -51,18 +110,25 @@ export function grantSunflowerTraits(gs, opts = {}) {
       for (const { ref: nbRef, tile: nbTile } of neighborFieldTiles(gs, ref)) {
         if (nbTile.contentState?.produceBonusDay === gs.day) continue; // 不重复、不叠加
         grantProduceBonus(nbTile, gs.day);
+        applySunflowerGrantExtras(gs, nbTile, nbRef);
         granted += 1;
       }
+      maybeEncore(gs, ref);
       continue;
     }
 
     // 日初：随机 1 格「本日尚未获得该特性」的田块
     const candidates = neighborFieldTiles(gs, ref)
       .filter(({ tile: nbTile }) => nbTile.contentState?.produceBonusDay !== gs.day);
-    if (candidates.length === 0) continue;
+    if (candidates.length === 0) {
+      maybeEncore(gs, ref);
+      continue;
+    }
     const picked = Random.pick(candidates);
     grantProduceBonus(picked.tile, gs.day);
+    applySunflowerGrantExtras(gs, picked.tile, picked.ref);
     granted += 1;
+    maybeEncore(gs, ref);
   }
   return granted;
 }
@@ -71,7 +137,16 @@ export function grantSunflowerTraits(gs, opts = {}) {
 export function preDailyStart(gs, opts = {}) {
   const { onlyRef = null } = opts;
   clearExpiredProduceBonus(gs);
+  // 日初顺序：腐烂计时（不受压制影响）→ 清本日压制记录 → 黑胡桃压制 → 独裁刷新 → 向日葵 → 蓝息
+  pruneRottenStrawberries(gs);
+  gs.sorrelSuppressedToday = [];
+  if (typeof gs.dandelionTotemDay !== 'number' || gs.dandelionTotemDay !== gs.day) {
+    gs.dandelionTotemDay = gs.day;
+    gs.dandelionTotemsToday = 0;
+  }
   applyBlackberrySuppression(gs, { onlyRef });
+  syncDictatorSuppression(gs);
+  pruneVioletResiduals(gs);
   grantSunflowerTraits(gs, { onlyRef });
   syncBlueBreath(gs);
 }

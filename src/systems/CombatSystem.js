@@ -17,6 +17,7 @@ import { devLog } from '../core/Logger.js';
 import { getBuff, isBuffExpired } from '../data/buffs.js';
 import { TalentSystem } from './TalentSystem.js';
 import { FieldEffects } from './FieldEffects.js';
+import { AllyBonusSystem } from './AllyBonusSystem.js';
 import { addGold, getGold } from './GoldSystem.js';
 import * as DamagePipeline from './DamagePipeline.js';
 import * as ShieldSystem from './ShieldSystem.js';
@@ -130,6 +131,12 @@ export function calculateDamage(opts) {
     rawDamage *= FieldEffects.grassElementMultiplier(gs);
   }
 
+  // ── 2.4 幽怜草【彩虹般的未来】：我方的水/草/冰/风元素伤害加成（多块取最高）──
+  if (gs && !realDamage && defender !== player) {
+    const rainbow = AllyBonusSystem.ghostRainbowBonus(gs, dmgElement, { unit: player });
+    if (rainbow > 0) rawDamage *= (1 + rainbow);
+  }
+
   // ── 2.5 天赋 onDamageDeal 接入 ──
   // 无所畏惧 / 何以为我 / 风息 —— 影响 rawDamage 和暴击率
   let talentOpts = null;
@@ -239,6 +246,12 @@ export function calculateDamage(opts) {
     vulnerableMultiplier: vulnerableMultiplier(defender, defenderBuffs),
   });
   let finalDamage = rawFinal.finalDamage;
+
+  // 【冻结】：火/雷元素技能命中时 +50%，随后清除寒冷/冻结
+  if (!realDamage && (dmgElement === 'fire' || dmgElement === 'thunder')) {
+    const frozenBonus = consumeFrozenOnHit(defender);
+    if (frozenBonus > 0) finalDamage = Math.floor(finalDamage * (1 + frozenBonus));
+  }
 
   // ── 5. 真实伤害：无视抗性 / 减伤 / 闪避 / 护盾，但吃伤害加成、真实伤害加成、最终加成、易伤、暴击 ──
   if (realDamage) {
@@ -472,7 +485,16 @@ export function applyElementalDamageToCreature(gs, target, amount, element = 'ph
   if (typeof target.hp === 'number' && target.hp <= 0) return null;
 
   let dmg = Math.max(0, Math.floor(Number(amount) || 0));
+  if (extra.attackerElementBonus) dmg = Math.floor(dmg * (1 + (Number(extra.attackerElementBonus) || 0)));
+  const rainbow = AllyBonusSystem.ghostRainbowBonus(gs, element,
+    extra.sourceRef !== undefined && extra.sourceRef !== null ? { ref: extra.sourceRef } : null);
+  if (rainbow > 0) dmg = Math.floor(dmg * (1 + rainbow));
   if (dmg <= 0) return null;
+
+  // 【冻结】：受到火/雷元素伤害时本次伤害 +50%，随后清除寒冷/冻结
+  let frozenBonus = 0;
+  if (element === 'fire' || element === 'thunder') frozenBonus = consumeFrozenOnHit(target);
+  if (frozenBonus > 0) dmg = Math.floor(dmg * (1 + frozenBonus));
 
   // 元素免疫：与技能走同一条判定
   if (elementImmuneCheck(target, element)) {
@@ -550,6 +572,14 @@ export function applyBuff({ buffId, target, gs, duration, days, seconds, params 
 
   const existing = targetBuffs.find(b => b.id === buffId);
   if (existing) {
+    // 【燃烧】层数 = 持续回合：再次施加时叠加持续时间，而不是取较长者
+    if (buffId === 'burn') {
+      const addTurns = provided.remainingTurns || 0;
+      existing.remainingTurns = Math.min(INFINITE_DURATION, (existing.remainingTurns || 0) + addTurns);
+      existing.params = { ...(existing.params || {}), ...params, layers: existing.remainingTurns };
+      EventBus.emit(GE.BUFF_APPLIED, { buffId, target, refreshed: true });
+      return existing;
+    }
     // 同名效果：强度取最高；各时间轴独立取较长者（同方式同时长可简化为刷新）
     for (const [key, value] of Object.entries(provided)) {
       existing[key] = Math.max(existing[key] || 0, value);
@@ -568,7 +598,9 @@ export function applyBuff({ buffId, target, gs, duration, days, seconds, params 
   const instance = {
     id: buffId,
     creatureId: creatureId || (target && target.id) || undefined,
-    params,
+    params: buffId === 'burn'
+      ? { ...params, layers: params?.layers ?? (provided.remainingTurns || 0) }
+      : params,
     ...provided,
   };
   if (auraId) instance.auraId = auraId;
@@ -576,6 +608,60 @@ export function applyBuff({ buffId, target, gs, duration, days, seconds, params 
   EventBus.emit(GE.BUFF_APPLIED, { buffId, target, refreshed: false, duration: provided.remainingTurns, params });
   devLog.info('[CombatSystem.applyBuff] applied', buffId, 'timelines=', Object.keys(provided).join(','));
   return instance;
+}
+
+/** 施加【寒冷】：每层独立计时；达到 2 层时同步【冻结】 */
+export function applyCold(target, gs, turns = 2) {
+  if (!target || !Array.isArray(target.activeBuffs)) return null;
+  if ((target.activeBuffs || []).some((b) => b.id === 'immune_cold')) return null;
+  let cold = target.activeBuffs.find((b) => b.id === 'cold');
+  if (!cold) {
+    cold = { id: 'cold', params: { layers: [turns] }, remainingTurns: turns };
+    target.activeBuffs.push(cold);
+  } else {
+    if (!Array.isArray(cold.params?.layers)) cold.params = { layers: [] };
+    cold.params.layers.push(turns);
+    cold.remainingTurns = Math.max(cold.remainingTurns || 0, turns);
+  }
+  syncFreeze(target, gs);
+  return cold;
+}
+
+/** 依据【寒冷】层数同步【冻结】（层数归零时解除并给免疫寒冷） */
+export function syncFreeze(target, gs = null) {
+  if (!target || !Array.isArray(target.activeBuffs)) return;
+  const cold = target.activeBuffs.find((b) => b.id === 'cold');
+  const layers = Array.isArray(cold?.params?.layers) ? cold.params.layers.filter((t) => t > 0) : [];
+  if (cold) cold.params.layers = layers;
+  const freezeIdx = target.activeBuffs.findIndex((b) => b.id === 'freeze');
+  if (layers.length >= 2) {
+    if (freezeIdx < 0) {
+      target.activeBuffs.push({ id: 'freeze', params: {}, remainingTurns: 99 });
+      EventBus.emit(GE.BUFF_APPLIED, { buffId: 'freeze', target, refreshed: false });
+    }
+  } else if (freezeIdx >= 0) {
+    target.activeBuffs.splice(freezeIdx, 1);
+    EventBus.emit(GE.BUFF_REMOVED, { buffId: 'freeze', target, expired: false });
+    // 任何方式解除冻结 → 获得 2 回合免疫寒冷
+    const hasImmune = target.activeBuffs.some((b) => b.id === 'immune_cold');
+    if (!hasImmune) applyBuff({ buffId: 'immune_cold', target, duration: 2 });
+  }
+  if (cold && layers.length === 0) {
+    const i = target.activeBuffs.indexOf(cold);
+    if (i >= 0) target.activeBuffs.splice(i, 1);
+  }
+}
+
+/** 火/雷命中冻结目标时：本次伤害 +50%，并清除寒冷/冻结 → 获得免疫寒冷 */
+export function consumeFrozenOnHit(target) {
+  if (!target || !Array.isArray(target.activeBuffs)) return 0;
+  const frozen = target.activeBuffs.some((b) => b.id === 'freeze');
+  if (!frozen) return 0;
+  target.activeBuffs = target.activeBuffs.filter((b) => b.id !== 'cold' && b.id !== 'freeze');
+  if (!target.activeBuffs.some((b) => b.id === 'immune_cold')) {
+    applyBuff({ buffId: 'immune_cold', target, duration: 2 });
+  }
+  return 0.5;
 }
 
 export function removeBuff(target, buffId) {
@@ -599,6 +685,8 @@ export function tickBuffTimeline(list, timeline, amount = 1, owner = null) {
   const removed = [];
   for (const b of [...list]) {
     if (!b || typeof b[timeline] !== 'number') continue;
+    // 【寒冷】各层独立计时，统一在 tickBuffsOnTarget 中处理
+    if (b.id === 'cold' && timeline === 'remainingTurns') continue;
     // 99 等同于无限，不参与倒计时
     if (b[timeline] >= INFINITE_DURATION) continue;
     b[timeline] -= amount;
@@ -617,6 +705,20 @@ export function tickBuffsOnTarget(target, opts = {}) {
   const timeline = opts.timeline || 'remainingTurns';
   const removed = [];
   const burnDef = getBuff('burn');
+  // 【寒冷】逐层倒计时（各层独立）
+  if (timeline === 'remainingTurns') {
+    const cold = target.activeBuffs.find((b) => b.id === 'cold');
+    if (cold && Array.isArray(cold.params?.layers)) {
+      cold.params.layers = cold.params.layers.map((t) => t - 1).filter((t) => t > 0);
+      cold.remainingTurns = Math.max(0, ...cold.params.layers);
+      if (cold.params.layers.length === 0) {
+        const i = target.activeBuffs.indexOf(cold);
+        if (i >= 0) target.activeBuffs.splice(i, 1);
+        removed.push(cold);
+      }
+      syncFreeze(target);
+    }
+  }
   for (const b of [...target.activeBuffs]) {
     if (timeline === 'remainingTurns' && b.id === 'burn' && burnDef) {
       const loss = Math.max(1, Math.floor((target.maxHp || target.hp) * 0.03));
@@ -630,6 +732,11 @@ export function tickBuffsOnTarget(target, opts = {}) {
     }
   }
   removed.push(...tickBuffTimeline(target.activeBuffs, timeline, 1, target));
+  // 【燃烧】层数 = 剩余回合，随回合推进同步（层数只影响持续时间）
+  if (timeline === 'remainingTurns') {
+    const burn = target.activeBuffs.find((b) => b.id === 'burn');
+    if (burn) burn.params = { ...(burn.params || {}), layers: Math.max(0, Number(burn.remainingTurns) || 0) };
+  }
   return removed;
 }
 
@@ -666,6 +773,9 @@ export const CombatSystem = {
   applyTrueDamageToPlayer,
   applyElementalDamageToCreature,
   applyBuff,
+  applyCold,
+  syncFreeze,
+  consumeFrozenOnHit,
   removeBuff,
   tickBuffsOnTarget,
   tickBuffTimeline,

@@ -14,6 +14,7 @@ import { drawFromPool } from '../../systems/RandomPool.js';
 import { CREATURES, SLIME_KINDS } from '../creatures.js';
 import { produce } from '../../systems/ProduceSystem.js';
 import { defineField, eachOwnTile, registerSelfHook, toast } from './fieldKit.js';
+import { cornTraitsFailed } from '../../systems/CornGrimoires.js';
 
 export const CornField = defineField({
   id: 'facility_corn',
@@ -23,6 +24,7 @@ export const CornField = defineField({
   register() {
     // 任何生物（友善/危险/高危）增加时，每块玉米田 +1 玉米
     HookDispatcher.register('onCreatureAdded', ({ gs }) => {
+      if (cornTraitsFailed(gs)) return;
       let total = 0;
       eachOwnTile(gs, this.id, (ref) => {
         total += produce(gs, { ref, itemId: 'item_corn', qty: 1 });
@@ -32,6 +34,7 @@ export const CornField = defineField({
 
     // 受祝福：随机 1 个生物（随机生物池 1 = POOL-02；抽中史莱姆再随机元素变体）
     registerSelfHook('onBlessed', this, ({ gs }, ref) => {
+      if (cornTraitsFailed(gs)) return;
       const hits = drawFromPool('POOL-02', 1, { gs });
       const picked = hits[0];
       if (!picked || !picked.id) return;

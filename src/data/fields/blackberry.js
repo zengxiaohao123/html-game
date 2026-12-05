@@ -8,7 +8,9 @@
 
 import { HookDispatcher } from '../../core/HookDispatcher.js';
 import { produce } from '../../systems/ProduceSystem.js';
-import { releaseBlackberry } from '../../systems/SuppressSystem.js';
+import { releaseBlackberry, isSuppressed } from '../../systems/SuppressSystem.js';
+import { hasBook } from '../../systems/GrimoireUtil.js';
+import { getTile } from '../../core/TileAccess.js';
 import { defineField, eachOwnTile, refreshTile, registerSelfHook, toast } from './fieldKit.js';
 
 export const BLACKBERRY_ID = 'facility_blackberry';
@@ -29,7 +31,24 @@ export const BlackberryField = defineField({
       produce(gs, { ref, itemId: 'item_blackberry', qty: 2 });
       const cleared = releaseBlackberry(gs, ref);
       refreshTile(gs, ref);
-      toast(`✨ 黑莓 +2，解除周围 ${cleared} 格【压制】（持续 4 天）`, 2600);
+      toast(`✨ 黑胡桃 +2，解除范围 ${cleared} 格【压制】（持续 4 天）`, 2600);
+    });
+
+    // 独裁：【产出时】产量 +3（新特性，受特性失效影响）
+    HookDispatcher.register('onProduce', ({ gs, ref, itemId }) => {
+      if (itemId !== 'item_blackberry') return;
+      if (!hasBook(gs, 'grimoire_dictator')) return;
+      const tile = getTile(gs, ref);
+      if (tile?.contentId !== this.id) return;
+      if (isSuppressed(gs, ref)) return;
+      const cs = tile.contentState || (tile.contentState = {});
+      if (cs.dictatorProducing) return;
+      cs.dictatorProducing = true;
+      try {
+        produce(gs, { ref, itemId: 'item_blackberry', qty: 3, bonus: false });
+      } finally {
+        cs.dictatorProducing = false;
+      }
     });
   },
 });

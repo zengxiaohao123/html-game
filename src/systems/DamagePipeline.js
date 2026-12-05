@@ -2,7 +2,8 @@
 // 统一伤害/治疗数值管线（底层系统）
 //
 // 口径（用户 2026-11-29 裁定）：
-//   · 抗性：基础值可被乘除/加减修正，最终结算时约束到 0~90；0 抗的敌人被减抗没有任何收益
+//   · 抗性：先加算所有固定值，再乘算所有百分比修正，最终结算时约束到 0~90；
+//           0 抗的敌人被减抗没有任何收益（负抗性不产生额外收益）
 //   · 伤害乘区：攻击力 → 技能倍率 → 元素伤害加成 → 元素抗性 → 伤害加成
 //               → 最终伤害加成（每个来源单独乘区、永不合并）→ 暴击 → 易伤 → 减伤
 //   · 真实伤害：无属性，无视抗性 / 减伤 / 闪避 / 护盾 / 层叠护盾；
@@ -74,7 +75,8 @@ export function readResistanceBase(unit, element) {
 }
 
 /**
- * 抗性修正：先乘除、后加减（用户裁定）。
+ * 抗性修正：先把所有固定值加算，再把所有百分比修正乘算（用户 2026-11-29 最终裁定）。
+ * 即 (基础抗性 + Σ固定值) × Π百分比修正。
  * resistanceMods: [{ element?: string, mult?: number, add?: number }]
  */
 export function applyResistanceMods(base, mods, element) {
@@ -88,7 +90,7 @@ export function applyResistanceMods(base, mods, element) {
     mult *= num(m.mult, 1);
     add += num(m.add, 0);
   }
-  return value * mult + add;
+  return (value + add) * mult;
 }
 
 /**
@@ -99,6 +101,12 @@ export function getResistance(unit, element, buffs = []) {
   const base = readResistanceBase(unit, element);
   const mods = Array.isArray(unit?.resistanceMods) ? unit.resistanceMods.slice() : [];
   for (const b of (buffs || [])) {
+    const modsArr = b?.params?.resistanceMods;
+    if (Array.isArray(modsArr)) {
+      for (const m of modsArr) {
+        if (m && (!m.element || m.element === 'all' || m.element === element)) mods.push(m);
+      }
+    }
     const mod = b?.params?.resistanceMod;
     if (!mod) continue;
     if (mod.element && mod.element !== 'all' && mod.element !== element) continue;

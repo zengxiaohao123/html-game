@@ -7,10 +7,17 @@
 
 import { HookDispatcher } from '../../core/HookDispatcher.js';
 import { produce } from '../../systems/ProduceSystem.js';
-import { suppressSelfToday } from '../../systems/SuppressSystem.js';
+import { suppressSelfToday, clearAllSorrelSuppression, isSuppressed } from '../../systems/SuppressSystem.js';
+import { getTile } from '../../core/TileAccess.js';
+import { hasBook } from '../../systems/GrimoireUtil.js';
 import {
   defineField, eachOwnTile, refreshTile, registerSelfHook, toast,
 } from './fieldKit.js';
+
+function sorrelValue(gs) {
+  const bonus = hasBook(gs, 'grimoire_overbloom') ? (gs.sorrelSuppressedToday?.length || 0) : 0;
+  return 8 + bonus;
+}
 
 export const SORREL_ID = 'facility_sorrel';
 
@@ -29,13 +36,23 @@ export const SorrelField = defineField({
 
     HookDispatcher.register('onDailyEnd', ({ gs }) => {
       eachOwnTile(gs, this.id, (ref) => {
-        produce(gs, { ref, itemId: 'item_sorrel', qty: 4 });
+        produce(gs, { ref, itemId: 'item_sorrel', qty: 4, value: sorrelValue(gs) });
       });
     }, this);
 
-    registerSelfHook('onBlessed', this, ({ gs }, ref) => {
-      produce(gs, { ref, itemId: 'item_sorrel', qty: 4 });
+    HookDispatcher.register('onBlessed', ({ gs, tileIdx, tileRef }) => {
+      const ref = tileRef ?? tileIdx;
+      const tile = getTile(gs, ref);
+      if (tile?.contentId !== this.id) return;
+      const pure = hasBook(gs, 'grimoire_purebloom');
+      if (!pure && isSuppressed(gs, ref)) return;
+      // 纯绽放：先解除全部酢浆草田块的压制，再结算受祝福效果（自身受压制也能生效）
+      if (pure) {
+        const n = clearAllSorrelSuppression(gs);
+        if (n > 0) toast(`🍀 纯绽放：解除 ${n} 处酢浆草压制`, 1600);
+      }
+      produce(gs, { ref, itemId: 'item_sorrel', qty: 4, value: sorrelValue(gs) });
       toast('✨ 酢浆草 +4', 1800);
-    });
+    }, this);
   },
 });

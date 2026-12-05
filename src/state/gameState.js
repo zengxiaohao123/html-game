@@ -122,6 +122,17 @@ export function createInitialState(opts = {}) {
     mines: [],
     minesNextId: 1,
 
+    // ── 场上实体：投射物（豌豆 / 卷心菜；实时实体，不入日初基线） ──
+    projectiles: [],
+    projectilesNextId: 1,
+
+    // ── 本批魔导书跨日计数器 ──
+    dandelionValueGained: 0,   // 精灵与自由之风：全场蒲公英累计提升价值
+    dandelionTotemsToday: 0,   // 本日已获得 momo 图腾次数
+    dandelionTotemDay: 1,
+    violetResiduals: [],       // 紫罗兰残留香气 [{x,y,ref,untilDay}]
+    sorrelSuppressedToday: [], // 过绽放：本日受过压制的地块键
+
     // ── 背包 ──
     inventory: {
       items: createStarterInventory(),   // 开局测试包（见 data/starterPack.js）

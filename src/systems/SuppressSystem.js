@@ -2,64 +2,130 @@
 // 【压制】：禁用该地块所有特性（依据 物品库 词条字典 / 设计文档 v0.6 §16.5）
 //
 // 施加来源：
-//   1. 黑莓田块【每一日开始时】压制周围 8 格的非黑莓田块（日初优先结算，见 FieldAuraSystem）
-//   2. 酢浆草田块【经过时】本日内压制自身
+//   1. 黑胡桃田块【每一日开始时】压制范围地块（基础 8 格；《审判》改为 2 格曼哈顿、含空地块）
+//   2. 酢浆草田块【经过时】本日内压制自身（《再绽放》改为 5 回合）
+//   3. 《独裁》：相连黑胡桃互相持续压制（99 回合不断刷新）
 // 解除：
-//   黑莓田块【受祝福时】立刻清除周围 8 格压制，且本日与接下来 3 日的日初不再施加
-//
-// 存储口径：tile.contentState.suppressUntilDay = 天数（含当天有效）
-//   - 日初重算时直接覆盖为当天；跨天后自然失效，无需每天全图清理
-//   - 属于「日内状态」，随日初基线存档回滚（符合存档策略）
+//   黑胡桃【受祝福时】立刻清除范围压制，并进入 4 天解除期
 
-import { contentEntries, getTile, neighborRefs8 } from '../core/TileAccess.js';
+import { contentEntries, getTile, neighborRefs8, tileRefKey, refXY } from '../core/TileAccess.js';
 import { ITEMS } from '../data/items.js';
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
+import { hasBook } from './GrimoireUtil.js';
+import { isTileDebuffImmune } from './GrimoireImmunity.js';
+import { fieldComponents, refsWithinManhattan } from './FieldLinks.js';
 
 export const BLACKBERRY_ID = 'facility_blackberry';
 export const SORREL_ID = 'facility_sorrel';
 
-/** 是否为「田块」二级分类的地块内容 */
 export function isFieldContent(contentId) {
   return !!contentId && ITEMS[contentId]?.tier2 === '田块';
 }
 
-/** 该地块本日是否处于【压制】 */
+/** 该地块是否处于【压制】（天数制或回合制任一有效即算） */
 export function isSuppressed(gs, ref) {
   const tile = getTile(gs, ref);
-  const until = tile?.contentState?.suppressUntilDay;
-  return typeof until === 'number' && until >= gs.day;
+  const cs = tile?.contentState;
+  if (!cs) return false;
+  if (typeof cs.suppressUntilDay === 'number' && cs.suppressUntilDay >= gs.day) return true;
+  if (typeof cs.suppressTurns === 'number' && cs.suppressTurns > 0) return true;
+  return false;
 }
 
-/** 施加压制（untilDay 默认当天） */
-export function suppressTile(tile, day = null, gs = null) {
-  if (!tile) return;
+/** 本日受过压制的地块记录（过绽放用） */
+function recordSuppressedToday(gs, ref, tile) {
+  if (!gs || ref === undefined || ref === null) return;
+  if (!Array.isArray(gs.sorrelSuppressedToday)) gs.sorrelSuppressedToday = [];
+  const key = tileRefKey(ref);
+  if (key && !gs.sorrelSuppressedToday.includes(key)) gs.sorrelSuppressedToday.push(key);
+}
+
+/**
+ * 施加压制。
+ * @param {object} tile
+ * @param {number|null} day 天数制截止日
+ * @param {object|null} gs
+ * @param {*} [ref] 地块引用（用于免疫判定和“本日受过压制”记录）
+ * @param {{turns?:number, force?:boolean}} [opts]
+ */
+export function suppressTile(tile, day = null, gs = null, ref = undefined, opts = {}) {
+  if (!tile) return false;
+  if (!opts.force && gs && ref !== undefined && ref !== null && isTileDebuffImmune(gs, ref)) return false;
   const state = tile.contentState || (tile.contentState = {});
-  state.suppressUntilDay = day ?? gs?.day ?? state.suppressUntilDay;
+  if (day !== null && day !== undefined) state.suppressUntilDay = day;
+  else if (gs) state.suppressUntilDay = gs.day;
+  if (opts.turns) state.suppressTurns = Math.max(Number(state.suppressTurns) || 0, opts.turns);
+  if (gs && ref !== undefined && ref !== null) recordSuppressedToday(gs, ref, tile);
+  return true;
 }
 
 /** 清除压制 */
 export function clearSuppression(tile) {
-  if (tile?.contentState && 'suppressUntilDay' in tile.contentState) {
-    tile.contentState.suppressUntilDay = null;
-  }
+  if (!tile?.contentState) return;
+  if ('suppressUntilDay' in tile.contentState) tile.contentState.suppressUntilDay = null;
+  if ('suppressTurns' in tile.contentState) tile.contentState.suppressTurns = 0;
+  if ('dictatorSuppressed' in tile.contentState) tile.contentState.dictatorSuppressed = false;
 }
 
-/** 酢浆草【经过时】自压制 */
+/** 酢浆草【经过时】自压制（《再绽放》→ 5 回合） */
 export function suppressSelfToday(gs, ref) {
   const tile = getTile(gs, ref);
-  if (!tile) return;
-  suppressTile(tile, gs.day, gs);
+  if (!tile) return false;
+  if (hasBook(gs, 'grimoire_rebloom')) {
+    suppressTile(tile, null, gs, ref, { turns: 5 });
+    return true;
+  }
+  return suppressTile(tile, gs.day, gs, ref);
+}
+
+/** 回合推进：回合制压制 -1 */
+export function tickSuppressionTurns(gs) {
+  let changed = false;
+  for (const { tile } of contentEntries(gs)) {
+    const cs = tile?.contentState;
+    if (typeof cs?.suppressTurns !== 'number' || cs.suppressTurns <= 0) continue;
+    cs.suppressTurns -= 1;
+    if (cs.suppressTurns <= 0) {
+      cs.suppressTurns = 0;
+      changed = true;
+    }
+  }
+  if (changed) EventBus.emit(GE.TILE_UPDATED);
+}
+
+/** 独裁：相连黑胡桃（连通块 >=2）持续压制（含自身），条件解除立刻移除 */
+export function syncDictatorSuppression(gs) {
+  if (!gs) return 0;
+  const book = hasBook(gs, 'grimoire_dictator');
+  const comps = fieldComponents(gs, BLACKBERRY_ID).filter((c) => c.length >= 2);
+  const inComp = new Set();
+  for (const comp of comps) for (const c of comp) inComp.add(tileRefKey(c.ref));
+
+  let applied = 0;
+  for (const { ref, tile } of contentEntries(gs)) {
+    if (tile?.contentId !== BLACKBERRY_ID) continue;
+    const cs = tile.contentState || (tile.contentState = {});
+    const should = book && inComp.has(tileRefKey(ref));
+    if (should) {
+      cs.dictatorSuppressed = true;
+      const ok = suppressTile(tile, null, gs, ref, { turns: 99 });
+      if (ok) applied += 1;
+    } else if (cs.dictatorSuppressed) {
+      clearSuppression(tile);
+    }
+  }
+  if (applied > 0) EventBus.emit(GE.TILE_UPDATED);
+  return applied;
 }
 
 /**
- * 日初：黑莓田块重新施加压制（必须在其它田块 onDailyStart 之前调用）
- * 处于「受祝福解除期」的黑莓不施加。
- * @param {object} [opts]
- * @param {(number|object)} [opts.onlyRef] 只结算这一块黑莓（肥料单格结算用）
+ * 日初：黑胡桃重新施加压制（必须在其它田块 onDailyStart 之前调用）
+ * 《审判》：2 格曼哈顿距离，对所有地块生效（黑胡桃除外）；基础：周围 8 格田块。
  */
 export function applyBlackberrySuppression(gs, opts = {}) {
   const { onlyRef = null } = opts;
+  const judgment = hasBook(gs, 'grimoire_judgment');
   let applied = 0;
   for (const { ref, tile } of contentEntries(gs)) {
     if (tile.contentId !== BLACKBERRY_ID) continue;
@@ -67,24 +133,31 @@ export function applyBlackberrySuppression(gs, opts = {}) {
     const state = tile.contentState || {};
     const releaseUntil = state.blackberryReleaseUntilDay;
     if (typeof releaseUntil === 'number' && releaseUntil >= gs.day) continue;
-    if (isSuppressed(gs, ref)) continue; // 黑莓自身被压制时不施加
-    for (const nb of neighborRefs8(gs, ref)) {
+    if (isSuppressed(gs, ref)) continue;
+
+    let targets = [];
+    if (judgment) {
+      targets = refsWithinManhattan(gs, ref, 2, { includeSelf: false })
+        .map((e) => e.ref)
+        .filter((r) => getTile(gs, r)?.contentId !== BLACKBERRY_ID);
+    } else {
+      targets = neighborRefs8(gs, ref).filter((nb) => {
+        const nt = getTile(gs, nb);
+        return nt && isFieldContent(nt.contentId) && nt.contentId !== BLACKBERRY_ID;
+      });
+    }
+    for (const nb of targets) {
       const nTile = getTile(gs, nb);
-      if (!nTile || !isFieldContent(nTile.contentId)) continue;
-      if (nTile.contentId === BLACKBERRY_ID) continue;
-      suppressTile(nTile, gs.day, gs);
-      applied += 1;
+      if (!nTile) continue;
+      if (suppressTile(nTile, gs.day, gs, nb)) applied += 1;
     }
   }
-  if (applied > 0) {
-    EventBus.emit(GE.TILE_UPDATED);
-  }
+  if (applied > 0) EventBus.emit(GE.TILE_UPDATED);
   return applied;
 }
 
 /**
- * 黑莓【受祝福时】：立刻清除周围 8 格压制，并设置解除期：
- * 本日 + 接下来 3 日的日初不再施加（重复祝福重置为 4 天）。
+ * 黑胡桃【受祝福时】：立刻清除范围压制，并进入解除期（本日 + 接下来 3 日）。
  */
 export function releaseBlackberry(gs, ref) {
   const tile = getTile(gs, ref);
@@ -92,11 +165,32 @@ export function releaseBlackberry(gs, ref) {
   const state = tile.contentState || (tile.contentState = {});
   state.blackberryReleaseUntilDay = gs.day + 3;
   let cleared = 0;
-  for (const nb of neighborRefs8(gs, ref)) {
+  const judgment = hasBook(gs, 'grimoire_judgment');
+  let targets;
+  if (judgment) {
+    targets = refsWithinManhattan(gs, ref, 2, { includeSelf: false }).map((e) => e.ref);
+  } else {
+    targets = neighborRefs8(gs, ref).filter((nb) => {
+      const nt = getTile(gs, nb);
+      return nt && isFieldContent(nt.contentId);
+    });
+  }
+  for (const nb of targets) {
     const nTile = getTile(gs, nb);
-    if (!nTile || !isFieldContent(nTile.contentId)) continue;
+    if (!nTile) continue;
     if (isSuppressed(gs, nb)) cleared += 1;
     clearSuppression(nTile);
+  }
+  return cleared;
+}
+
+/** 纯绽放：解除全部酢浆草田块的压制 */
+export function clearAllSorrelSuppression(gs) {
+  let cleared = 0;
+  for (const { ref, tile } of contentEntries(gs)) {
+    if (tile?.contentId !== SORREL_ID) continue;
+    if (isSuppressed(gs, ref)) cleared += 1;
+    clearSuppression(tile);
   }
   return cleared;
 }
@@ -109,6 +203,9 @@ export const SuppressSystem = {
   suppressTile,
   clearSuppression,
   suppressSelfToday,
+  tickSuppressionTurns,
+  syncDictatorSuppression,
   applyBlackberrySuppression,
   releaseBlackberry,
+  clearAllSorrelSuppression,
 };

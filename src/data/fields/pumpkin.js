@@ -13,6 +13,10 @@ import { GE } from '../../core/GameEvents.js';
 import { Random } from '../../core/Random.js';
 import { addItem } from '../../systems/InventorySystem.js';
 import { produce, CHANNEL } from '../../systems/ProduceSystem.js';
+import { addShield } from '../../systems/ShieldSystem.js';
+import { hasBook } from '../../systems/GrimoireUtil.js';
+import { isSuppressed } from '../../systems/SuppressSystem.js';
+import { isPumpkinKind } from '../../systems/GrimoireImmunity.js';
 import { ITEMS } from '../items.js';
 import {
   defineField, afterStorageChange, eachOwnTile, registerSelfHook, refreshTile, stateOf, tileOf, toast,
@@ -92,5 +96,19 @@ export const PumpkinField = defineField({
     });
 
     // 【进入时】改为玩家在储存箱里手动取走；取空后由 StorageSystem 统一清空田块
+
+    // 沉稳的南瓜：【进入时】角色获得 6 点护盾（每块每回合限 1 次；特性失效时不触发）
+    HookDispatcher.register('onEnter', ({ gs, tileIdx, tileRef }) => {
+      if (!hasBook(gs, 'grimoire_steady_pumpkin')) return;
+      const ref = tileRef ?? tileIdx;
+      const tile = tileOf(gs, ref);
+      if (!tile || !isPumpkinKind(tile.contentId)) return;
+      if (isSuppressed(gs, ref)) return;
+      const cs = stateOf(tile);
+      if (Number(cs.pumpkinShieldTurn) === gs.turn) return;
+      cs.pumpkinShieldTurn = gs.turn;
+      addShield(gs.player, 6, { source: 'grimoire_steady_pumpkin' });
+      toast('🎃 沉稳的南瓜：获得 6 点护盾', 1500);
+    }, this);
   },
 });

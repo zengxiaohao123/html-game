@@ -32,6 +32,9 @@ import {
 } from './PotatoSystem.js';
 import { HOPS_MAX } from '../data/fields/hops.js';
 import { MUSHROOM_MAX } from '../data/fields/mushroom.js';
+import { strawberryCapacity, takeConnectedStrawberries } from './StrawberryGrimoires.js';
+import { hasBook } from './GrimoireUtil.js';
+import { drawFromPool } from './RandomPool.js';
 
 /** 储存箱理论格数与每格叠放上限 */
 export const STORAGE_SLOTS = 30;
@@ -130,6 +133,14 @@ export const STORAGE_META = {
     destroyOnEmpty: true,
     entries: [{ itemId: 'item_pumpkin', legacyKey: 'pumpkinStored' }],
   },
+  facility_fool: {
+    title: '呆瓜',
+    cap: 1,
+    viewRule: 'onTile',
+    takeRule: 'onTile',
+    destroyOnEmpty: true,
+    entries: [{ itemId: 'item_fool_melon', legacyKey: 'foolStored' }],
+  },
 };
 
 export function storageMetaOf(contentId) {
@@ -159,6 +170,11 @@ export function capacityOf(gs, ref) {
   const meta = storageMetaOf(tile?.contentId);
   if (!meta) return 0;
   if (tile.contentId === POTATO_ID) return potatoCapacity(gs);
+  if (tile.contentId === 'facility_strawberry') return strawberryCapacity(gs);
+  if (tile.contentId === 'facility_pea') return 10 + (hasBook(gs, 'grimoire_pea_double') ? 10 : 0);
+  if (tile.contentId === 'facility_hops' && hasBook(gs, 'grimoire_limited_brew')) {
+    return Math.max(0, Number(meta.cap) - 6);
+  }
   if (Number.isFinite(meta.cap)) return meta.cap;
   return STORAGE_THEORETICAL_CAP;
 }
@@ -352,6 +368,13 @@ export function takeEntry(gs, ref, entry, qty) {
   // 蒲公英 / 幽怜草：单件实例价值，取走即清空田块
   if (entry.special === 'clearTile') {
     InventorySystem.addItem(gs, entry.itemId, 1, { value: entry.value });
+    // 北境之旅：蒲公英价值 >= 50 时，采摘后获得随机 2 个收藏品
+    if (tile.contentId === 'facility_dandelion' && hasBook(gs, 'grimoire_northern_journey')
+        && Number(entry.value) >= 50) {
+      const picks = drawFromPool('POOL-03', 2, { gs });
+      for (const p of picks) InventorySystem.addItem(gs, p.id, 1);
+      EventBus.emit(GE.TOAST_SHOW, { text: '🌼 北境之旅：获得 2 个收藏品', duration: 1800 });
+    }
     clearTile(gs, ref, tile);
     EventBus.emit(GE.INVENTORY_CHANGE);
     return 1;
@@ -413,11 +436,27 @@ export function takeEntry(gs, ref, entry, qty) {
   const actual = n - remain;
   if (actual <= 0) return 0;
 
+  // 草莓：每颗都有独立产出日；取走时同步删除时间戳（取走=腐烂计时结束）
+  if (entry.itemId === 'item_strawberry' && Array.isArray(cs.strawberryTimes)) {
+    cs.strawberryTimes = cs.strawberryTimes.slice(actual);
+  }
+
+  // 星光点点：每颗蓝星果 3% 概率获得 1 个蓝星果田块（直接进背包，不视为产出）
+  if (tile.contentId === 'facility_blue_star_fruit' && hasBook(gs, 'grimoire_starlight')) {
+    for (let i = 0; i < actual; i++) {
+      if (Math.random() < 0.03) InventorySystem.addItem(gs, 'facility_blue_star_fruit', 1);
+    }
+  }
+
   // 带实例价值的条目按单价入库；其余走原产出/储存口径
   if (entry.value !== undefined && entry.value !== null) {
     InventorySystem.addItem(gs, entry.itemId, actual, { value: entry.value });
   } else {
     takeStoredToBag(gs, ref, entry.itemId, actual);
+  }
+  // 并蒂：取走草莓时自动取走全部相连草莓田块的草莓（相连格绕过满仓/压制）
+  if (tile.contentId === 'facility_strawberry' && entry.itemId === 'item_strawberry') {
+    takeConnectedStrawberries(gs, ref);
   }
   syncPumpkin(gs);
   if (meta?.effectOnTake === 'blueBreath') syncBlueBreath(gs);

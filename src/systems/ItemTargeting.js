@@ -18,7 +18,8 @@ import { isPlantTarget, useItem } from './UseItemSystem.js';
 import { ForgeSystem } from './ForgeSystem.js';
 import { getTile, effectivePathRefs, isFenceRef, isEffectiveOuterRef } from '../core/TileAccess.js';
 
-let state = { active: false, itemId: null, gs: null };
+let state = { active: false, itemId: null, gs: null, custom: null };
+const CUSTOM_ID = '__custom_action__';
 
 /** 该道具是否需要玩家指定目标地块 */
 export function needsTarget(itemId) {
@@ -31,6 +32,10 @@ export function needsTarget(itemId) {
 
 /** 判断某格是否是合法目标（ref：外圈 idx / 栅栏格 ref） */
 export function isValidTarget(gs, itemId, target) {
+  if (itemId === CUSTOM_ID && state.active && state.custom) {
+    return state.custom.validSet.has(String(target))
+      || state.custom.validSet.has(target);
+  }
   const eff = POTIONS[itemId]?.useEffect;
   if (!eff) return false;
   const tile = getTile(gs, target);
@@ -78,11 +83,36 @@ export function start(gs, itemId) {
   return { ok: true, pending: true };
 }
 
+/**
+ * 进入「魔导书功能」指向模式（如玉米加农炮）。
+ * @param {object} gs
+ * @param {{valid:Array, onTile:(gs, target)=>void, label?:string}} opts
+ */
+export function startCustom(gs, opts = {}) {
+  const valid = Array.isArray(opts.valid) ? opts.valid : [];
+  if (!valid.length) {
+    EventBus.emit(GE.TOAST_SHOW, { text: '没有可指定的位置', duration: 1600 });
+    return { ok: false, reason: 'noValidTile' };
+  }
+  state = {
+    active: true,
+    itemId: CUSTOM_ID,
+    gs,
+    custom: { valid, validSet: new Set(valid.map(String)), onTile: opts.onTile, label: opts.label || '' },
+  };
+  EventBus.emit(GE.TARGETING_START, { itemId: CUSTOM_ID, valid });
+  EventBus.emit(GE.TOAST_SHOW, {
+    text: `🎯 ${opts.label || '请点击高亮地块'}（ESC 取消）`,
+    duration: 2600,
+  });
+  return { ok: true, pending: true };
+}
+
 /** 退出指向模式 */
 export function cancel(reason = 'manual') {
   if (!state.active) return;
   const { itemId } = state;
-  state = { active: false, itemId: null, gs: null };
+  state = { active: false, itemId: null, gs: null, custom: null };
   EventBus.emit(GE.TARGETING_END, { itemId, reason });
   devLog.info('[Targeting] end', itemId, reason);
 }
@@ -118,6 +148,14 @@ export function handleTileClick(gs, tileIdx) {
   if (!state.active) return { ok: false, reason: 'inactive' };
   const itemId = state.itemId;
 
+  if (itemId === CUSTOM_ID && state.custom) {
+    if (!isValidTarget(gs, itemId, tileIdx)) return { ok: false, reason: 'invalidTarget' };
+    const fn = state.custom.onTile;
+    cancel('done');
+    try { fn?.(gs, tileIdx); } catch (e) { console.error('[Targeting] custom action failed', e); }
+    return { ok: true };
+  }
+
   const res = useAtTile(gs, itemId, tileIdx);
   if (res.ok) {
     cancel('done');
@@ -132,6 +170,7 @@ export const ItemTargeting = {
   isValidTarget,
   validTiles,
   start,
+  startCustom,
   cancel,
   isActive,
   currentItem,

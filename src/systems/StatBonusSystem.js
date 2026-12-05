@@ -19,6 +19,8 @@ import { applyMaxHp } from './HealSystem.js';
 export const STAT_BONUS = {
   BLUE_AURA: 'blue_aura',
   SAD_PUMPKIN: 'sad_pumpkin',
+  VIOLET: 'violet_perfume',
+  HELP: 'sunflower_help',
 };
 
 /** 统一保留 1 位小数（角色 / 生物同一口径；整数结果仍是整数） */

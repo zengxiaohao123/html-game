@@ -19,6 +19,7 @@ import { ForgeSystem } from '../systems/ForgeSystem.js';
 import { SKILLS } from '../data/characters.js';
 import { CreatureView } from './CreatureView.js';
 import { MineView } from './MineView.js';
+import { ProjectileView } from './ProjectileView.js';
 import * as Geometry from '../core/Geometry.js';
 import { playerRef, refsEqual, refOfXY, isLegalStandRef, tileRefKey, fenceRefOfIdx } from '../core/TileAccess.js';
 import { blueBreathSources } from '../systems/BlueBreathSystem.js';
@@ -57,6 +58,9 @@ export class MapView {
     // 场上实体【土豆地雷】层（zIndex 18，低于生物层）
     this.mineLayer = null;
     this.mineView = null;
+    // 投射物层（zIndex 19，位于地雷与生物之间）
+    this.projectileLayer = null;
+    this.projectileView = null;
     this._creatureRafId = null;
     this._rafSyncProbe = false;
     // §16.3 视角缩放/拖拽平移（纯视觉，不影响数值；点击命中仍走 tile 自身事件）
@@ -903,6 +907,34 @@ export class MapView {
       parent: this.root,
     });
     this.mineView = new MineView(this.mineLayer);
+    this._ensureProjectileLayer(gs);
+  }
+
+  _ensureProjectileLayer(gs) {
+    if (!this.root) return;
+    const dims = Geometry.mapDims(gs);
+    const mapW = dims.cols * this.tileSize;
+    const mapH = dims.rows * this.tileSize;
+    if (this.projectileLayer) {
+      this.projectileLayer.style.width = `${mapW}px`;
+      this.projectileLayer.style.height = `${mapH}px`;
+      this.root.appendChild(this.projectileLayer);
+      return;
+    }
+    this.projectileLayer = createEl('div', {
+      class: ['projectile-layer'],
+      style: {
+        position: 'absolute',
+        left: '0px',
+        top: '0px',
+        width: `${mapW}px`,
+        height: `${mapH}px`,
+        pointerEvents: 'none',
+        zIndex: '19',
+      },
+      parent: this.root,
+    });
+    this.projectileView = new ProjectileView(this.projectileLayer);
   }
 
   _ensureCreatureLayer(gs) {
@@ -950,7 +982,9 @@ export class MapView {
 
   /** 按 renderPos 逐帧画所有生物；完全重叠的两只各自保留独立节点 */
   _paintCreatures() {
+    if (this.gs && !this.projectileLayer) this._ensureProjectileLayer(this.gs);
     if (this.mineView) this.mineView.paint(this.gs, this.tileSize);
+    if (this.projectileView) this.projectileView.paint(this.gs, this.tileSize);
     if (!this.creatureView) return;
     this.creatureView.paint(this.gs, this.tileSize);
   }

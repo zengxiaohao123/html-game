@@ -247,6 +247,20 @@ export const VEHICLES = {
     usageCount: 1,
     rarity: 5,
   },
+
+  // ── VEH-016 会走路的蘑菇（魔导书【异色蘑菇】产出）──
+  vehicle_walking_mushroom: {
+    id: 'vehicle_walking_mushroom',
+    name: '会走路的蘑菇',
+    emoji: '🍄',
+    icon: null,
+    description: ITEMS.item_walking_mushroom?.description || '装载后能够移动至周围8格，可使用3次',
+    movePattern: 'range',
+    maxRange: 1,
+    canCrossIllegal: true,
+    usageCount: 3,
+    rarity: 3,
+  },
 };
 
 export const ALL_VEHICLE_IDS = Object.keys(VEHICLES);
@@ -268,6 +282,7 @@ export const ITEM_TO_VEHICLE = {
   item_flying_carpet: 'vehicle_flying_carpet',
   item_spring: 'vehicle_spring',
   item_pioneer: 'vehicle_pioneer',
+  item_walking_mushroom: 'vehicle_walking_mushroom',
 };
 
 export function getVehicle(id) {

@@ -30,6 +30,8 @@ import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
 import { isSuppressed } from './SuppressSystem.js';
 import { AuraSystem } from './AuraSystem.js';
+import { hasBook } from './GrimoireUtil.js';
+import { connectedFields } from './FieldLinks.js';
 
 export const BLUE_FIELD_ID = 'facility_blue_star_fruit';
 export const BLUE_MAX = 7;
@@ -49,6 +51,18 @@ export function blueRadiusFor(n) {
   return 0.6 + 0.2 * (n - 1);
 }
 
+/** 本批魔导书：同种结界范围增减在同一乘区加算 */
+export function blueRangeMultiplier(gs, ref) {
+  let m = 1;
+  if (hasBook(gs, 'grimoire_starlight')) m -= 0.5;
+  if (hasBook(gs, 'grimoire_azure_field')) {
+    m += 0.5;
+    const comp = connectedFields(gs, ref, BLUE_FIELD_ID);
+    if (comp.length >= 2) m += 0.5; // 3 块及以上相连也不会多次扩大
+  }
+  return Math.max(0, m);
+}
+
 /** 全部生效中的蓝息源（储存数 > 0） */
 export function blueBreathSources(gs) {
   const out = [];
@@ -60,7 +74,11 @@ export function blueBreathSources(gs) {
     if (n <= 0) continue;
     const p = refXY(gs, ref);
     if (!p) continue;
-    out.push({ ref, tile, stored: n, radius: blueRadiusFor(n), x: p.x + 0.5, y: p.y + 0.5 });
+    out.push({
+      ref, tile, stored: n,
+      radius: blueRadiusFor(n) * blueRangeMultiplier(gs, ref),
+      x: p.x + 0.5, y: p.y + 0.5,
+    });
   }
   return out;
 }
@@ -116,7 +134,8 @@ export function rollBlueMutation(gs, ref, itemId) {
   if (itemId === 'item_blue_starfruit') return null; // 恒为湛蓝，无需变异
   if (!isMutationTargetTile(gs, ref)) return null;
   if (!isInBlueBreath(gs, ref)) return null;
-  return Random.chance(BLUE_MUTATION_RATE) ? ['湛蓝', '违禁品'] : null;
+  const rate = hasBook(gs, 'grimoire_azure_evolution') ? 0.20 : BLUE_MUTATION_RATE;
+  return Random.chance(rate) ? ['湛蓝', '违禁品'] : null;
 }
 
 /** 取走储存作物时逐件判定变异（储存类田块在蓝息范围内） */
@@ -193,6 +212,7 @@ export const BlueBreathSystem = {
   BLUE_SPEED_MULT,
   blueStoredOf,
   blueRadiusFor,
+  blueRangeMultiplier,
   blueBreathSources,
   blueBreathMaxRadiusAt,
   isInBlueBreath,

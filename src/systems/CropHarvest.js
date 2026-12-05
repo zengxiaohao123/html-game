@@ -25,6 +25,8 @@ import { HOPS_ID, hopsStoredOf } from '../data/fields/hops.js';
 import { PUMPKIN_ID, pumpkinStoredOf } from '../data/fields/pumpkin.js';
 import { MUSHROOM_ID, mushroomStoredOf } from '../data/fields/mushroom.js';
 import { BLUE_FIELD_ID, blueStoredOf } from '../data/fields/blue_star_fruit.js';
+import { hasBook } from './GrimoireUtil.js';
+import { drawFromPool } from './RandomPool.js';
 
 export const STRAWBERRY_ID = 'facility_strawberry';
 export const PEA_ID = 'facility_pea';
@@ -88,6 +90,10 @@ export function harvestCropBeforeRemove(gs, tile, ref = null) {
       const value = Math.max(0, Math.floor(Number(cs.dandelionValue) || 1));
       InventorySystem.addItem(gs, 'item_dandelion', 1, { value });
       result.harvested.push(harvestEntry('item_dandelion', 1, value));
+      // 北境之旅：价值 ≥50 时，采摘后获得随机 2 个收藏品
+      if (hasBook(gs, 'grimoire_northern_journey') && value >= 50) {
+        for (const p of drawFromPool('POOL-03', 2, { gs })) InventorySystem.addItem(gs, p.id, 1);
+      }
       break;
     }
     case GHOST_GRASS_ID: {
