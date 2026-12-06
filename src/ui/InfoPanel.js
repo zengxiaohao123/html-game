@@ -35,7 +35,7 @@ import { ITEMS, GLOSSARY } from '../data/items.js';
 import { getTerrain, normalizeTerrain } from '../data/terrains.js';
 import { playerRef, refsEqual, refXY, getTile, isEffectiveOuterRef } from '../core/TileAccess.js';
 import { createEl, qs, iconEl } from './dom.js';
-import { renderTraitBadges, renderContentRows, rowsFromDescription } from './TraitBadges.js';
+import { renderTraitBadges, renderContentRows } from './TraitBadges.js';
 import { fieldContentRows } from '../data/fieldTraits.js';
 import { renderTermText } from './TermText.js';
 import { isSuppressed } from '../systems/SuppressSystem.js';
@@ -512,37 +512,37 @@ export class InfoPanel {
     // 展示词条（【永恒】【唯一】等）：统一徽章入口，不混入描述正文
     renderTraitBadges(this.bodyWrap, ITEMS[contentId]?.traits, { marginBottom: '8px' });
 
-    // 词条描述（每条一行）；文本中的【术语】统一走 TermText 行内组件（可点开释义）
-    // 田块：按特性来源上底色（原生原色 / 魔导书稀有度色 / 封禁红底删除线）
-    if (ITEMS[contentId]?.tier2 === '田块' && gs) {
-      const cs = (ref !== undefined && ref !== null) ? (getTile(gs, ref)?.contentState || {}) : {};
-      const suppressed = (ref !== undefined && ref !== null) && isSuppressed(gs, ref);
+    // 地块内容（田块 / 设施 / 资源 / 技能）统一走同一套特性行 UI：
+    //   · 原生特性按原色；魔导书修改/新增按书稀有度；地块给予的临时特性按给予者稀有度；
+    //   · 被【压制】时整条红底 + 红色删除线；
+    //   · 紫罗兰香气等「地块」级临时特性对四类内容和空地块都生效，不能只处理田块。
+    if (ITEMS[contentId]?.tier1 === '地块内容' && gs) {
+      const hasRef = ref !== undefined && ref !== null;
+      const suppressed = hasRef && isSuppressed(gs, ref);
       const extraTraits = [];
-      if (ref !== undefined && ref !== null && Number(cs.produceBonusDay) === Number(gs.day)) {
-        extraTraits.push({
-          text: '✨ 向日葵给予的【产出时】临时特性：本次产量 +1（10% 概率获得向日葵 ×1）',
-          rarity: ITEMS.facility_sunflower?.rarity || 3,
-        });
+      // 向日葵 / 奇迹再现：只作用于田块，由田块自身特性产生
+      if (hasRef && ITEMS[contentId]?.tier2 === '田块') {
+        const cs = getTile(gs, ref)?.contentState || {};
+        if (Number(cs.produceBonusDay) === Number(gs.day)) {
+          extraTraits.push({
+            text: '✨ 向日葵给予的【产出时】临时特性：本次产量 +1（10% 概率获得向日葵 ×1）',
+            rarity: ITEMS.facility_sunflower?.rarity || 3,
+          });
+        }
+        if (cs.miracleTrait?.day === gs.day) {
+          extraTraits.push({
+            text: `🌻 奇迹再现（复制，剩余 ${cs.miracleTrait.usesLeft} 次）：${cs.miracleTrait.text}`,
+            rarity: ITEMS.facility_sunflower?.rarity || 3,
+          });
+        }
       }
-      if (ref !== undefined && ref !== null && cs.miracleTrait?.day === gs.day) {
-        extraTraits.push({
-          text: `🌻 奇迹再现（复制，剩余 ${cs.miracleTrait.usesLeft} 次）：${cs.miracleTrait.text}`,
-          rarity: ITEMS.facility_sunflower?.rarity || 3,
-        });
-      }
-      if (ref !== undefined && ref !== null && !suppressed) {
-        for (const text of violetTempTraitsFor(gs, ref)) {
+      // 紫罗兰香气：作用对象是「地块」，四类地块内容与空地块都要显示授予的临时特性
+      if (hasRef) {
+        for (const text of violetTempTraitsFor(gs, ref, contentId)) {
           extraTraits.push({ text: `💜 紫罗兰香气：${text}`, rarity: ITEMS.facility_lavender?.rarity || 3 });
         }
       }
       renderContentRows(this.bodyWrap, fieldContentRows(gs, contentId, { suppressed, extraTraits, ref }));
-      return;
-    }
-    // 家、帐篷等旧“地块内容”也走同一套特性行 UI（去掉旧的前缀/段落样式差异）
-    // 被【压制】时与田块一致：整条红底 + 红色删除线
-    if (ITEMS[contentId]?.tier1 === '地块内容') {
-      const suppressed = (ref !== undefined && ref !== null && gs) ? isSuppressed(gs, ref) : false;
-      renderContentRows(this.bodyWrap, rowsFromDescription(descriptions.join('\n'), { suppressed }));
       return;
     }
     for (const desc of descriptions) {
@@ -595,13 +595,17 @@ export class InfoPanel {
     // 有地块内容：标题行（图标 + 名字）+ 词条徽章 + 描述。
     // 无地块内容：不渲染地形（地形只在「状态」tab），只保留下方「前往 / 无法抵达」基本功能选项。
     if (contentId) this._renderContentHead(contentId, gs, ref);
-    else if (ref !== undefined && ref !== null && !isSuppressed(gs, ref)) {
-      const lines = violetTempTraitsFor(gs, ref);
+    else if (ref !== undefined && ref !== null) {
+      // 空地块同样吃「地块」级临时特性（紫罗兰香气明确对空地块生效）；
+      // 地块被【压制】时临时特性按同一口径红底 + 删除线。
+      const lines = violetTempTraitsFor(gs, ref, null);
       if (lines.length) {
+        const suppressed = isSuppressed(gs, ref);
         renderContentRows(this.bodyWrap, lines.map((text) => ({
           text: `💜 紫罗兰香气（临时特性）：${text}`,
           kind: 'trait',
           rarity: ITEMS.facility_lavender?.rarity || 3,
+          suppressed,
         })), { maxHeight: '300px' });
       }
     }

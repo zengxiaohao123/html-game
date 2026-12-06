@@ -13,13 +13,22 @@ import { bumpTulipValues } from './TulipSystem.js';
 
 const VALUE_FIELDS = new Set(['facility_tulip', 'facility_dandelion', 'facility_ghost_grass']);
 
-/** 香气范围内的临时特性（给 InfoPanel 展示） */
-export function violetTempTraitsFor(gs, ref) {
+/**
+ * 香气范围内的临时特性（给 InfoPanel 展示）。
+ * 作用对象是「地块」（含其地块内容：田块/设施/资源/技能），空地块同样生效。
+ * @param {string|undefined} contentId 目标地块当前内容；缺省时实时读取
+ */
+export function violetTempTraitsFor(gs, ref, contentId) {
   if (!tileInVioletAura(gs, ref)) return [];
+  const cid = contentId !== undefined ? contentId : (getTile(gs, ref)?.contentId || null);
   const books = violetPerfumeBooks(gs);
   const out = [];
+  // 薄暮庭院：对范围内的所有非紫罗兰地块生效（含设施/资源/技能/空地块）
   if (books.includes('courtyard')) out.push('【经过时】获得金币1，并有20%概率获得紫罗兰1');
-  if (books.includes('loyalty')) out.push('【经过时】消耗1金币，使作物价值+4');
+  // 永恒忠贞：只授予「价值类田块」，其它地块内容不受此香气特性
+  if (books.includes('loyalty') && VALUE_FIELDS.has(cid)) {
+    out.push('【经过时】消耗1金币，使作物价值+4');
+  }
   return out;
 }
 

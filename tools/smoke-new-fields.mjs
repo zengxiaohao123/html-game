@@ -850,6 +850,35 @@ head('15. 随机池补向日葵 / 野生种子放置即抽池 / 艾草新特性'
   HookDispatcher.fire('onHeal', { gs, amount: 1 });
   check(count('item_mugwort') === 3, '新回合开始后计数重置（再获得 1 个）', count('item_mugwort'));
 
+  // A6b：不息的疗愈——减冷却对象是「技能」：普通技能卡 + 连携技实例；天赋不参与
+  reset();
+  put(ANCHOR, 'facility_mugwort');
+  InventorySystem.addItem(gs, 'grimoire_endless_healing', 1);
+  const normalKey = 'skill_skill_yumo_slash';
+  gs.skillCooldowns = { [normalKey]: 2 };
+  gs.linkSkillCooldowns = {};
+  const realRandom2 = Math.random;
+  Math.random = () => 0;
+  HookDispatcher.fire('onHeal', { gs, amount: 1 });
+  Math.random = realRandom2;
+  check(gs.skillCooldowns[normalKey] === 1,
+    '减冷却覆盖普通技能卡（不再只认连携技）', gs.skillCooldowns);
+
+  // A6c：治疗者追溯——只减该治疗者角色名下的技能
+  reset();
+  put(ANCHOR, 'facility_mugwort');
+  InventorySystem.addItem(gs, 'grimoire_endless_healing', 1);
+  const yumoKey = 'skill_skill_yumo_slash';
+  const xiaKey = 'skill_skill_xiayang_flame_strike';
+  gs.skillCooldowns = { [yumoKey]: 2, [xiaKey]: 2 };
+  gs.linkSkillCooldowns = {};
+  Math.random = () => 0;
+  HookDispatcher.fire('onHealUnit', { gs, healer: gs.player, healerRoleId: 'xiayang', target: gs.player });
+  Math.random = realRandom2;
+  check(gs.skillCooldowns[xiaKey] === 1 && gs.skillCooldowns[yumoKey] === 2,
+    '角色治疗时只减治疗者（夏阳）名下的技能', gs.skillCooldowns);
+  check(gs.talentCooldowns === undefined, '天赋不是技能：不存在天赋冷却入口');
+
   // A6：旧的「每日开始 +2」已删除；受祝福回复 25% 生命
   reset();
   put(ANCHOR, 'facility_mugwort');

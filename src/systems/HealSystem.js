@@ -61,6 +61,8 @@ export function healUnit(gs, unit, amount, opts = {}) {
       gs,
       target: unit,
       healer,
+      // 治疗者角色 id：技能/天赋治疗时可追溯到施术角色，用于「该角色的技能冷却 -1」
+      healerRoleId: opts.healerRoleId || null,
       amount: actual,
       healed: rawHeal,
       overheal,

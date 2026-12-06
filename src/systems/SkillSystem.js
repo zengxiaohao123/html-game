@@ -303,7 +303,11 @@ function applySkillExtraEffects(gs, skill, target, hookName = 'onEnter', phase =
       // 鼓舞（SKL-A-004）：【经过时】【受祝福时】回复 20% 攻击力生命；【进入时】【受祝福时】本日攻击力 +15（可叠加）
       if (hookName === 'onPass' || hookName === 'onBlessed') {
         const amount = Math.max(1, Math.round(gs.player.atk * (eff.regenPercentOfAtk || 0.2)));
-        HealSystem.healPlayer(gs, amount, { source: skill.id });
+        HealSystem.healPlayer(gs, amount, {
+          source: skill.id,
+          healer: gs.player,
+          healerRoleId: resolveSkillOwnerId(gs, skill),
+        });
         devLog.info('[SkillSystem] 鼓舞 回复', amount);
       }
       if (hookName === 'onEnter' || hookName === 'onBlessed') {

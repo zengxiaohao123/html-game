@@ -10,19 +10,42 @@ import { GE } from '../../core/GameEvents.js';
 import { HealSystem } from '../../systems/HealSystem.js';
 import { produce } from '../../systems/ProduceSystem.js';
 import { hasBook } from '../../systems/GrimoireUtil.js';
+import { SKILLS, resolveSkillOwnerId } from '../../data/characters.js';
 import { defineField, eachOwnTile, getTile, registerSelfHook, toast } from './fieldKit.js';
 
 const HEAL_GAIN_BASE = 2;
 
-/** 随机使一个正在冷却的「放置实例」冷却 -1 回合 */
-function reduceRandomCooldown(gs) {
-  // 用户最终口径：减冷却对象是「放置实例」，即场上技能卡实例的冷却，而非角色技能冷却
-  const cds = gs.linkSkillCooldowns || {};
-  const keys = Object.keys(cds).filter((k) => Number(cds[k]) > 0);
-  if (!keys.length) return false;
-  const key = keys[Math.floor(Math.random() * keys.length)];
-  cds[key] = Math.max(0, Number(cds[key]) - 1);
-  if (cds[key] <= 0) delete cds[key];
+/** 收集正在冷却的「技能」：普通技能卡 + 连携技实例；天赋不是技能，绝不进入候选 */
+function skillCooldownCandidates(gs, roleId = null) {
+  const out = [];
+  const push = (bucket, key, skillId) => {
+    const def = SKILLS[skillId];
+    if (!def) return;
+    const owner = resolveSkillOwnerId(gs, def);
+    if (roleId && owner !== roleId) return;
+    out.push({ bucket, key });
+  };
+  for (const [key, v] of Object.entries(gs?.skillCooldowns || {})) {
+    if (!(Number(v) > 0)) continue;
+    push('normal', key, key.startsWith('skill_') ? key.slice(6) : key);
+  }
+  for (const [key, v] of Object.entries(gs?.linkSkillCooldowns || {})) {
+    if (!(Number(v) > 0)) continue;
+    const i = key.indexOf('|');
+    push('link', key, i >= 0 ? key.slice(i + 1) : key);
+  }
+  return out;
+}
+
+/** 随机使一个正在冷却的「技能」冷却 -1 回合；roleId 给定时只取该角色的技能 */
+function reduceRandomCooldown(gs, roleId = null) {
+  // 用户最终口径：减冷却对象是「技能」（放置实例），天赋单独分类、不参与
+  const candidates = skillCooldownCandidates(gs, roleId);
+  if (!candidates.length) return false;
+  const picked = candidates[Math.floor(Math.random() * candidates.length)];
+  const map = picked.bucket === 'link' ? gs.linkSkillCooldowns : gs.skillCooldowns;
+  map[picked.key] = Math.max(0, Number(map[picked.key]) - 1);
+  if (map[picked.key] <= 0) delete map[picked.key];
   EventBus.emit(GE.TILE_UPDATED);
   EventBus.emit(GE.TOAST_SHOW, { text: '🌿 技能冷却 -1 回合', duration: 1200 });
   return true;
@@ -65,13 +88,14 @@ export const MugwortField = defineField({
     }, this);
 
     // 【角色治疗时】：可追溯到治疗者；每块艾草每回合限 1 次
-    HookDispatcher.register('onHealUnit', ({ gs, healer, target }) => {
+    HookDispatcher.register('onHealUnit', ({ gs, healer, healerRoleId, target }) => {
       if (!hasBook(gs, 'grimoire_endless_healing')) return;
       if (healer !== gs.player || !target) return;
       eachOwnTile(gs, this.id, (_ref, tile) => {
         const cs = tile.contentState || (tile.contentState = {});
         if ((Number(cs.endlessHealByCount) || 0) >= 1) return;
-        if (reduceRandomCooldown(gs)) cs.endlessHealByCount = 1;
+        // 优先级：治疗者角色 → 该角色的技能；无法追溯时退回任意技能
+        if (reduceRandomCooldown(gs, healerRoleId || null)) cs.endlessHealByCount = 1;
       });
     }, this);
 

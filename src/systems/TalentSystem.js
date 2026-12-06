@@ -186,7 +186,7 @@ export function onMoveEnd(gs) {
   for (const t of talents) {
     if (t.effectType === 'hp_regen_dodge_bonus') {
       const regen = t.effectParams?.moveRegen ?? 6;
-      const actual = HealSystem.healPlayer(gs, regen, { source: 'talent_dancing' });
+      const actual = HealSystem.healPlayer(gs, regen, { source: 'talent_dancing', healer: gs.player, healerRoleId: t.roleId });
       if (actual > 0) devLog.info('[TalentSystem.onMoveEnd] 蹁跹 HP +', actual);
     }
   }
@@ -352,7 +352,7 @@ export function onHPDeath(gs, opts = {}) {
   const targetHp = Math.floor(gs.player.maxHp * hpRegen);
   const healDelta = targetHp - gs.player.hp;
   if (healDelta > 0) {
-    HealSystem.healPlayer(gs, healDelta, { source: 'talent_reborn' });
+    HealSystem.healPlayer(gs, healDelta, { source: 'talent_reborn', healer: gs.player, healerRoleId: roleId });
   } else {
     gs.player.hp = targetHp;
   }
@@ -415,7 +415,7 @@ export function onDodge(gs) {
   for (const t of talents) {
     if (t.effectType !== 'hp_regen_dodge_bonus') continue;
     const regen = t.effectParams?.dodgeRegenForMainChar ?? 12;
-    const actual = HealSystem.healPlayer(gs, regen, { source: 'talent_dancing_dodge' });
+    const actual = HealSystem.healPlayer(gs, regen, { source: 'talent_dancing_dodge', healer: gs.player, healerRoleId: t.roleId });
     if (actual > 0) {
       EventBus.emit(GE.TOAST_SHOW, { text: `💨 蹁跹：闪避成功 +${actual} HP`, duration: 1200 });
       devLog.info('[TalentSystem.onDodge] 蹁跹 闪避 HP +', actual);
