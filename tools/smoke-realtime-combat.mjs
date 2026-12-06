@@ -37,14 +37,22 @@ for (let i = 0; i < 100; i++) getRealtimeClock().advance(200);
 check(e.hp < 100, '卷心菜经实时步进后造成实际伤害', e.hp);
 
 e = enemy();
+e.pos = { x: 1.5, y: 1.5 }; // 栅栏中心：便于验证“随机方向朝内”的一发能命中
 gs.creatures = [e];
 gs.projectiles = [];
 t = gs.map.outerTiles[1];
 t.contentId = 'facility_pea'; t.contentState = {};
-const r = triggerPeaField(gs, 1, t);
+const origRandom = Math.random;
+Math.random = () => 0.5; // 固定随机方向为朝栅栏中心，仅用于断言伤害，不改变游戏内随机行为
+let r;
+try {
+  r = triggerPeaField(gs, 1, t);
+} finally {
+  Math.random = origRandom;
+}
 check(r && r.count === 2, '持有《豌豆射手》时发射 2 发豌豆', r);
 for (let i = 0; i < 100; i++) getRealtimeClock().advance(200);
-check(e.hp < 100, '豌豆瞄准敌人并经实时步进造成实际伤害', e.hp);
+check(e.hp < 100, '豌豆随机朝内发射并经实时步进造成实际伤害', e.hp);
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);
 if (fail > 0) process.exit(1);

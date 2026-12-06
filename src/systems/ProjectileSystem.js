@@ -71,19 +71,12 @@ export function spawnPea(gs, sourceRef, count = 1, variant = 'pea') {
   const typeMap = { pea: 'pea', fire: 'fire_pea', ice: 'ice_pea', thunder: 'thunder_pea', giant: 'giant_pea' };
   const type = typeMap[variant] || 'pea';
   const made = [];
-  const target = nearestEnemy(gs, sourceRef);
   for (let i = 0; i < Math.max(0, count); i++) {
     const def = PROJECTILE_DEFS[type];
     const sp = spawnInsideFence(gs, sourceRef, def.radius);
-    // 有敌人时瞄准最近敌人；没有目标才沿用原来的朝栅栏中心随机方向。
-    // 多发射击给一点点横向散布，避免完全重叠。
-    const baseAngle = target?.pos
-      ? Math.atan2(target.pos.y - sp.y, target.pos.x - sp.x)
-      : sp.angle;
-    const angle = baseAngle + (i - (count - 1) / 2) * 0.04;
-    const vx = Math.cos(angle) * def.speed;
-    const vy = Math.sin(angle) * def.speed;
-    made.push(makeProjectile(gs, type, sourceRef, { x: sp.x, y: sp.y, vx, vy, angle }));
+    const vx = Math.cos(sp.angle) * def.speed;
+    const vy = Math.sin(sp.angle) * def.speed;
+    made.push(makeProjectile(gs, type, sourceRef, { x: sp.x, y: sp.y, vx, vy, angle: sp.angle }));
   }
   if (made.length) devLog.info('[Projectile] pea volley', type, made.length, 'from', sourceRef);
   return made;
