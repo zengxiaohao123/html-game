@@ -261,6 +261,28 @@ head('4. 黑莓：日初压制周围 8 格；受祝福清除并进入 4 天解�
 }
 
 // ════════════════════════════════════════════════════════════
+head('4b. 审判：黑莓压制扩大至全部地块内容（商店 / 家等设施）');
+{
+  reset();
+  gs.day = 9;
+  put(ANCHOR, 'facility_blackberry');
+  const nb = neighborRefs8(gs, ANCHOR);
+  put(nb[0], 'facility_home');
+  put(nb[1], 'resource_shop');
+  InventorySystem.addItem(gs, 'grimoire_judgment', 1);
+  dayStart();
+  check(isSuppressed(gs, nb[0]), '审判：相邻的家被压制');
+  check(isSuppressed(gs, nb[1]), '审判：相邻的商店被压制');
+  const gold0 = gs.player.gold || 0;
+  passTile(nb[0]);
+  check(gs.player.gold === gold0, '被压制的家：经过特性不结算');
+  at(nb[0]).contentState.suppressUntilDay = null;
+  passTile(nb[0]);
+  check(gs.player.gold === gold0 + 1, '解除压制后家的经过特性恢复');
+  gs.inventory.items = [];
+}
+
+// ════════════════════════════════════════════════════════════
 head('5. 酢浆草：经过自压制 → 当日日末 0');
 {
   reset();

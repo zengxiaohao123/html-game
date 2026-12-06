@@ -25,6 +25,7 @@ import { devLog } from '../core/Logger.js';
 import { VehicleSystem } from '../systems/VehicleSystem.js';
 import { getTile, contentEntries, isFenceRef, fenceIdxOf, playerRef } from '../core/TileAccess.js';
 import { CreatureSystem } from '../systems/CreatureSystem.js';
+import { isSuppressed } from '../systems/SuppressSystem.js';
 import { Random } from '../core/Random.js';
 import { CREATURES, SLIME_KINDS } from './creatures.js';
 import { SKILLS } from './characters.js';
@@ -76,7 +77,7 @@ const FacilityHome = {
       if (tile.dailyFlags[key]) return;
       tile.dailyFlags[key] = true;
       addGold(gs, 1, 'facility_home:onPass');
-      EventBus.emit(GE.TOAST_SHOW, { text: '🏠 经过家 +1 🪙', duration: 1500 });
+      devLog.info('[home] 经过家 +1 金币');
     }, this);
 
     // 进入时：获得 1 金币（每天限 1 次）
@@ -88,7 +89,7 @@ const FacilityHome = {
       if (tile.dailyFlags[key]) return;
       tile.dailyFlags[key] = true;
       addGold(gs, 1, 'facility_home:onEnter');
-      EventBus.emit(GE.TOAST_SHOW, { text: '🏠 进入家 +1 🪙', duration: 1500 });
+      devLog.info('[home] 进入家 +1 金币');
     }, this);
 
     // 受祝福时：获得 1 金币（不限次）
@@ -100,8 +101,10 @@ const FacilityHome = {
 
     // 睡觉时：回满行动力（SleepSystem 主逻辑已在执行前判断，这里留钩子供扩展）
     HookDispatcher.register('onSleep', ({ gs }) => {
-      const cur = getTile(gs, playerRef(gs));
+      const curRef = playerRef(gs);
+      const cur = getTile(gs, curRef);
       if (!cur || cur.contentId !== this.id) return;
+      if (isSuppressed(gs, curRef)) return;
       if (gs.player.stamina < gs.player.maxStamina) {
         const extra = 0; // Phase 2A 暂无额外
         if (extra > 0) {
@@ -130,8 +133,10 @@ const FacilityTent = {
     // +3 属于「允许超出上限的额外增加」，必须在回满之后结算且可超上限：
     //   这里只把奖励累加到 gs.pendingSleepStaminaBonus，由 SleepSystem 统一走 StaminaSystem 结算。
     HookDispatcher.register('onSleep', ({ gs }) => {
-      const cur = getTile(gs, playerRef(gs));
+      const curRef = playerRef(gs);
+      const cur = getTile(gs, curRef);
       if (!cur || cur.contentId !== this.id) return;
+      if (isSuppressed(gs, curRef)) return;
       const tentBless = cur.states?.find(s => s.type === 'tent_bless');
       if (tentBless && tentBless.bonus && tentBless.bonus > 0) {
         const bonus = tentBless.bonus;
@@ -259,6 +264,7 @@ const FacilitySlimehouse = {
     HookDispatcher.register('onDailyStart', ({ gs }) => {
       for (const { ref, tile: t } of contentEntries(gs)) {
         if (t.contentId !== this.id) continue;
+        if (isSuppressed(gs, ref)) continue; // 【压制】禁用该地块所有特性
         let times = 1;
         // 受祝福 3 天每日 ×2（独立的 slime_bless state，与 1 天 blessed 分离）
         const slimeBlessStates = (t.states || []).filter(s => s.type === 'slime_bless');

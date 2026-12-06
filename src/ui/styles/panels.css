@@ -427,6 +427,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;   /* 允许内部滚动区被父级高度压缩，否则内容会撑出面板被裁掉 */
 }
 
 .inv-detail-empty {
@@ -533,8 +534,10 @@
 }
 
 /* 地块内容「特性行」：整条 bullet 按来源稀有度上底色；封禁时红底 + 红色删除线 */
+/* 高度按父级实际可用空间收缩（flex + min-height:0），内容超出时本区真正滚动 */
 .trait-scroll {
-  max-height: 300px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 4px;

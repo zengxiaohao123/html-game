@@ -238,18 +238,25 @@ function clearTulipTile(tile) {
  * 采摘/取走一株郁金香：结算该株价值 → 正价值写入花朵物品的 value；
  * 负价值仅在拥有《泡沫》时扣金币（金币可为负），否则按 0 结算、不扣金币。
  * 田块内还有其它郁金香时保留田块内容，只减少一株；最后一株取走才清空田块。
- * @param {{silent?: boolean}} [opts] silent：不弹采摘 toast（批量取走时由调用方汇总）
+ * @param {{silent?: boolean, ref?: (number|object), rawValue?: number}} [opts]
+ *   rawValue：指定取走哪一株（储存箱按当前价值分堆展示时使用；缺省取末尾一株）
  * @returns {{ settled: number, rawSettled: number, debt: number, itemValue: number, remain: number }}
  */
 export function pickTulip(gs, tile, opts = {}) {
-  const { silent = false, ref = null } = opts;
+  const { silent = false, ref = null, rawValue } = opts;
   if (!tile || tile.contentId !== TULIP_ID) {
     return { settled: 0, rawSettled: 0, debt: 0, itemValue: 0, remain: 0 };
   }
   const values = tulipValues(tile);
   if (!values.length) return { settled: 0, rawSettled: 0, debt: 0, itemValue: 0, remain: 0 };
 
-  const raw = values.pop();
+  let raw;
+  if (typeof rawValue === 'number' && Number.isFinite(rawValue)) {
+    const idx = values.findIndex((v) => v === rawValue);
+    raw = idx >= 0 ? values.splice(idx, 1)[0] : values.pop();
+  } else {
+    raw = values.pop();
+  }
   const rawSettled = settleTulipValue(gs, raw, ref);
   const settled = bubbleActive(gs, ref) ? rawSettled : Math.max(0, rawSettled);
   let itemValue = 0;

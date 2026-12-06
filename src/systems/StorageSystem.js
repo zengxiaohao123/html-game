@@ -20,7 +20,7 @@ import { takeStoredToBag } from './ProduceSystem.js';
 import { syncPumpkin } from './PassiveItemSystem.js';
 import { syncBlueBreath } from './BlueBreathSystem.js';
 import { InventorySystem } from './InventorySystem.js';
-import { pickTulip, tulipSettleValue, tulipValues } from './TulipSystem.js';
+import { pickTulip, tulipSettleValueOf, tulipValues } from './TulipSystem.js';
 import {
   hasPotatoHardship,
   potatoCapacity,
@@ -201,17 +201,32 @@ export function getEntries(gs, ref) {
       : [];
   }
 
-  // 郁金香：多株独立价值，合计为条目数量；单价显示下一株的结算值
+  // 郁金香：多株独立价值。按「当前结算价值」分组展示 —— 不同价值不可叠放，
+  // 同价值才合并为一条（数量 = 该价值株数）。value 用结算值，不是初始价值。
   if (tile.contentId === 'facility_tulip') {
     const values = tulipValues(tile);
     if (!values.length) return [];
-    return [{
-      itemId: 'item_tulip',
-      qty: values.length,
-      value: tulipSettleValue(gs, tile, ref),
-      values: values.slice(),
-      special: 'tulip',
-    }];
+    const groups = new Map();
+    for (const raw of values) {
+      const settled = tulipSettleValueOf(gs, raw, ref);
+      let g = groups.get(settled);
+      if (!g) {
+        g = {
+          itemId: 'item_tulip',
+          qty: 0,
+          value: settled,
+          values: [],
+          rawValues: [],
+          special: 'tulip',
+        };
+        groups.set(settled, g);
+      }
+      g.qty += 1;
+      g.values.push(settled);
+      g.rawValues.push(raw);
+    }
+    // 高价值在前，方便玩家优先取走
+    return [...groups.values()].sort((a, b) => b.value - a.value);
   }
   if (tile.contentId === 'facility_dandelion') {
     const value = Math.max(0, Math.floor(Number(cs.dandelionValue) || 1));
@@ -433,14 +448,18 @@ export function takeEntry(gs, ref, entry, qty) {
   let n = Math.max(0, Math.floor(Number(qty) || 0));
   if (n <= 0) return 0;
 
-  // 郁金香：多株独立价值，逐株取走（左键 1 / 右键一半 / Ctrl 全部）
+  // 郁金香：多株独立价值，按条目指定的价值逐株取走（左键 1 / 右键一半 / Ctrl 全部）
   if (entry.special === 'tulip') {
-    const takeN = Math.min(n, tulipValues(tile).length);
+    const all = tulipValues(tile);
+    const wanted = Array.isArray(entry.rawValues) ? entry.rawValues.slice() : null;
+    const takeN = Math.min(n, wanted ? wanted.length : all.length);
     let picked = 0;
     let itemSum = 0;
     let debt = 0;
     for (let i = 0; i < takeN; i++) {
-      const r = pickTulip(gs, tile, { ref, silent: true });
+      const r = pickTulip(gs, tile, {
+        ref, silent: true, rawValue: wanted ? wanted[i] : undefined,
+      });
       if (!r || r.settled === undefined || r.remain === undefined) break;
       picked += 1;
       itemSum += r.itemValue;

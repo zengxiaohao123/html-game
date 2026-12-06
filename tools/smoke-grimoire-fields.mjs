@@ -92,6 +92,7 @@ import { initPassiveItems } from '../src/systems/PassiveItemSystem.js';
 import { advanceTurn } from '../src/systems/TurnSystem.js';
 import { FieldEffects } from '../src/systems/FieldEffects.js';
 import { calculateDamage, applyElementalDamageToCreature } from '../src/systems/CombatSystem.js';
+import { tickAlcoholAddiction, ALCOHOL_DEBUFF, ALCOHOL_SOBER_DAYS } from '../src/systems/AlcoholGrimoires.js';
 
 let pass = 0, fail = 0;
 function check(cond, msg, extra) {
@@ -327,6 +328,24 @@ head('8. 地块元素伤害链路：applyElementalDamageToCreature + 春光好')
   HookDispatcher.fire('onDailyStart', { gs });
   check(gs.creatures.length === 0, '地块伤害击杀 → 立即移出生物列表', gs.creatures.length);
   gs.creatures = [];
+}
+
+// ════════════════════════════════════════════════════════════
+head('9. 酒精成瘾：14 天解除后不再重新计数 / 二次播报');
+{
+  reset();
+  give('grimoire_alcohol');
+  tickAlcoholAddiction(gs); // 首次挂上 debuff
+  let toasts = 0;
+  const onToast = () => { toasts += 1; };
+  EventBus.on(GE.TOAST_SHOW, onToast);
+  for (let i = 0; i < ALCOHOL_SOBER_DAYS; i++) tickAlcoholAddiction(gs);
+  check(!gs.activeBuffs.some((b) => b.id === ALCOHOL_DEBUFF), '连续 14 天不喝酒后 debuff 已移除');
+  check(toasts === 1, '解除只播报一次', toasts);
+  for (let i = 0; i < 5; i++) tickAlcoholAddiction(gs);
+  check(!gs.activeBuffs.some((b) => b.id === ALCOHOL_DEBUFF) && toasts === 1,
+    '解除为终态：不再重新挂上、不继续计数、不二次播报', toasts);
+  EventBus.off(GE.TOAST_SHOW, onToast);
 }
 
 // ════════════════════════════════════════════════════════════

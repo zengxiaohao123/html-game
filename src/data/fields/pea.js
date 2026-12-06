@@ -9,6 +9,7 @@ import { HookDispatcher } from '../../core/HookDispatcher.js';
 import { devLog } from '../../core/Logger.js';
 import { tileRefKey } from '../../core/TileAccess.js';
 import { syncPumpkin } from '../../systems/PassiveItemSystem.js';
+import { isSuppressed } from '../../systems/SuppressSystem.js';
 import {
   PEA_BASE_CAP, peaCapacity, triggerPeaField, harvestAllPeas, storedPeaTotal,
 } from '../../systems/PeaGrimoires.js';
@@ -25,16 +26,27 @@ export const PeaField = defineField({
 
   register() {
     HookDispatcher.register('onUseSkill', ({ gs }) => {
-      if (gs.capacity?.friendlyOverloaded) return;
+      if (gs.capacity?.friendlyOverloaded) {
+        devLog.info('[pea] skip：友善生物超载（friendlyOverloaded）');
+        return;
+      }
+      // 压制中的豌豆不沉默玩家：跳过但写入程序员日志，便于排查「放久了不再生产/攻击」
       eachOwnTile(gs, this.id, (ref, tile) => {
+        if (isSuppressed(gs, ref)) {
+          devLog.info('[pea] skip：地块被压制', tileRefKey(ref), 'until day', tile?.contentState?.suppressUntilDay);
+          return;
+        }
         const state = stateOf(tile);
         const lastTurn = state.peaLastSkillTurn ?? -999;
-        if (gs.turn - lastTurn < 2) return;
+        if (gs.turn - lastTurn < 2) {
+          devLog.info('[pea] skip：2 回合冷却未到（turn', gs.turn, '/ last', lastTurn, '）');
+          return;
+        }
         state.peaLastSkillTurn = gs.turn;
         const r = triggerPeaField(gs, ref, tile);
         devLog.info('[pea] tile', tileRefKey(ref), r.variant, 'x', r.added, '(turn', gs.turn, '), now', storedPeaTotal(tile));
         refreshTile(gs, ref);
-      });
+      }, { skipSuppressed: false });
       syncPumpkin(gs);
     }, this);
 

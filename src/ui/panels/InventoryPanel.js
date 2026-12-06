@@ -46,6 +46,7 @@ export class InventoryPanel {
     this.selectedTabIdx = 0;
     this.selectedItemId = null;  // 当前选中 itemId
     this.selectedTagKey = '';    // 当前选中堆的展示词条键（词条不同 = 不同物品堆）
+    this.selectedValue = undefined; // 当前选中堆的实例价值（郁金香等：同 itemId 不同价值是不同堆）
     this.selectedFrom = null;    // 'items' | 'outbox'
     this.currentQty = 1;         // 行动区当前数量
     this.maxQty = 1;             // 行动区数量上限
@@ -143,6 +144,8 @@ export class InventoryPanel {
     const gs = this._getGS();
     if (gs) { gs.uiState = gs.uiState || {}; gs.uiState.activePanel = 'inventory'; }
     this.selectedItemId = null;
+    this.selectedTagKey = '';
+    this.selectedValue = undefined;
     this.selectedFrom = null;
     this.currentQty = 1;
     this.maxQty = 1;
@@ -165,6 +168,8 @@ export class InventoryPanel {
     this.selectedTabIdx = idx;
     this.tabBtns.forEach((b, i) => i === idx ? b.classList.add('active') : b.classList.remove('active'));
     this.selectedItemId = null;
+    this.selectedTagKey = '';
+    this.selectedValue = undefined;
     this.selectedFrom = null;
     this.currentQty = 1;
     this.maxQty = 1;
@@ -212,12 +217,13 @@ export class InventoryPanel {
 
     for (const entry of list) {
       const entryTagKey = InventorySystem.tagKeyOf(entry.tags);
+      const entryValue = entry.value;
+      const selected = this.selectedFrom === 'items'
+        && this.selectedItemId === entry.itemId
+        && this.selectedTagKey === entryTagKey
+        && this.selectedValue === entryValue;
       const slot = createEl('div', {
-        class: [
-          'inv-big-slot',
-          this.selectedItemId === entry.itemId && this.selectedTagKey === entryTagKey
-            && this.selectedFrom === 'items' ? 'selected' : '',
-        ],
+        class: ['inv-big-slot', selected ? 'selected' : ''],
         parent: grid,
       });
       // 槽位整体按物品稀有度染色（稀有度 0 / 99 原色）
@@ -287,7 +293,7 @@ export class InventoryPanel {
 
       slot.addEventListener('click', (e) => {
         e.stopPropagation();
-        this._activateAction('items', entry.itemId, entry.qty, entryTagKey);
+        this._activateAction('items', entry.itemId, entry.qty, entryTagKey, entryValue);
       });
     }
   }
@@ -305,7 +311,7 @@ export class InventoryPanel {
       return;
     }
 
-    const entry = this._findEntry(this.selectedFrom, this.selectedItemId);
+    const entry = this._findEntry(this.selectedFrom, this.selectedItemId, this.selectedTagKey, this.selectedValue);
     if (!entry) {
       this.selectedItemId = null;
       return this._renderDetail();
@@ -361,9 +367,9 @@ export class InventoryPanel {
     // 描述（topRow 下方独立一行；pre-line 保留数据里的换行；其中【术语】行内可点开释义)
     // 田块：按特性来源上底色（原生原色 / 已购魔导书的稀有度色），图鉴口径不受进度影响
     if (ITEM?.tier2 === '田块') {
-      renderContentRows(this.detailEl, fieldContentRows(this._getGS(), this.selectedItemId), { maxHeight: '320px' });
+      renderContentRows(this.detailEl, fieldContentRows(this._getGS(), this.selectedItemId));
     } else if (ITEM?.tier1 === '地块内容') {
-      renderContentRows(this.detailEl, rowsFromDescription(desc), { maxHeight: '320px' });
+      renderContentRows(this.detailEl, rowsFromDescription(desc));
     } else {
       renderTermText(this.detailEl, desc, { tag: 'div', class: 'inv-detail-desc' });
     }
@@ -386,7 +392,7 @@ export class InventoryPanel {
       return;
     }
 
-    const entry = this._findEntry(this.selectedFrom, this.selectedItemId);
+    const entry = this._findEntry(this.selectedFrom, this.selectedItemId, this.selectedTagKey, this.selectedValue);
     if (!entry) {
       this.selectedItemId = null;
       return this._renderActionZone();
@@ -462,6 +468,7 @@ export class InventoryPanel {
       onclick: () => {
         this.selectedItemId = null;
         this.selectedTagKey = '';
+        this.selectedValue = undefined;
         this.selectedFrom = null;
         this.currentQty = 1;
         this.maxQty = 1;
@@ -482,10 +489,12 @@ export class InventoryPanel {
           this.selectedItemId,
           this.currentQty,
           this.selectedTagKey,
+          this.selectedValue,
         );
         // 清空选中状态，让 UI 回到"未选中"
         this.selectedItemId = null;
         this.selectedTagKey = '';
+        this.selectedValue = undefined;
         this.selectedFrom = null;
         this.currentQty = 1;
         this.maxQty = 1;
@@ -536,9 +545,10 @@ export class InventoryPanel {
   }
 
   /** 点物品激活行动区（只更新 selected 状态 + 重渲染详情/行动） */
-  _activateAction(from, itemId, maxQty, tagKey = '') {
+  _activateAction(from, itemId, maxQty, tagKey = '', value = undefined) {
     this.selectedItemId = itemId;
     this.selectedTagKey = tagKey;
+    this.selectedValue = value;
     this.selectedFrom = from;
     this.maxQty = maxQty;
     this.currentQty = 1; // 默认从 1 开始（每次选物品默认只搬 1 个，玩家再调整）
@@ -590,7 +600,7 @@ export class InventoryPanel {
 
         slot.addEventListener('click', (e) => {
           e.stopPropagation();
-          this._activateAction('outbox', entry.itemId, entry.qty, InventorySystem.tagKeyOf(entry.tags));
+          this._activateAction('outbox', entry.itemId, entry.qty, InventorySystem.tagKeyOf(entry.tags), entry.value);
         });
       } else {
         createEl('div', {
@@ -603,14 +613,15 @@ export class InventoryPanel {
   }
 
   // ─────────────────────── 工具 ───────────────────────
-  _findEntry(from, itemId, tagKey = this.selectedTagKey || '') {
+  _findEntry(from, itemId, tagKey = this.selectedTagKey || '', value = this.selectedValue) {
     const gs = this._getGS();
     if (!gs) return null;
     const list = from === 'outbox'
       ? (gs.inventory?.outbox || [])
       : (gs.inventory?.items || []);
     return list.find(e => e && e.itemId === itemId
-      && (from === 'outbox' || InventorySystem.tagKeyOf(e.tags) === tagKey));
+      && InventorySystem.tagKeyOf(e.tags) === tagKey
+      && (value === undefined ? e.value === undefined : e.value === value));
   }
 
   _getGS() {

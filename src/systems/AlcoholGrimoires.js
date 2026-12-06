@@ -27,8 +27,21 @@ function removePlayerBuff(gs, buffId) {
 
 export function drinkAlcohol(gs) {
   if (!hasBook(gs, 'grimoire_alcohol')) return;
-  const b = playerBuffs(gs).find((x) => x.id === ALCOHOL_DEBUFF);
-  if (!b) return;
+  let b = playerBuffs(gs).find((x) => x.id === ALCOHOL_DEBUFF);
+  if (!b) {
+    // 已解除成瘾后再次饮酒：重新成瘾并从第 1 天开始戒酒倒计时
+    gs.flags = gs.flags || {};
+    gs.flags.alcoholSober = false;
+    applyBuff({
+      buffId: ALCOHOL_DEBUFF,
+      target: gs.player,
+      gs,
+      duration: 99,
+      params: { stacks: 0, soberDays: 0, lastDrinkDay: 0, remainingSoberDays: ALCOHOL_SOBER_DAYS, displayTurns: null },
+    });
+    b = playerBuffs(gs).find((x) => x.id === ALCOHOL_DEBUFF);
+    if (!b) return;
+  }
   b.params = {
     ...(b.params || {}), stacks: 0, soberDays: 0, lastDrinkDay: gs.day,
     remainingSoberDays: ALCOHOL_SOBER_DAYS,
@@ -41,13 +54,18 @@ export function drinkAlcohol(gs) {
 /** 获得魔导书时挂上；每日开始时叠层、戒酒倒计时 */
 export function tickAlcoholAddiction(gs, { acquired = false } = {}) {
   if (!gs?.player) return;
+  gs.flags = gs.flags || {};
   const owned = hasBook(gs, 'grimoire_alcohol');
   let b = playerBuffs(gs).find((x) => x.id === ALCOHOL_DEBUFF);
   if (!owned) {
     if (b) removePlayerBuff(gs, ALCOHOL_DEBUFF);
+    // 失去魔导书后重置解除标记：再次获得时会重新成瘾
+    gs.flags.alcoholSober = false;
     return;
   }
   if (!b) {
+    // 已彻底戒断：不再因为仍持有魔导书而每天重新挂上 debuff / 重新计数
+    if (gs.flags.alcoholSober) return;
     applyBuff({
       buffId: ALCOHOL_DEBUFF,
       target: gs.player,
@@ -66,6 +84,9 @@ export function tickAlcoholAddiction(gs, { acquired = false } = {}) {
   p.soberDays = Math.min(ALCOHOL_SOBER_DAYS, (Number(p.soberDays) || 0) + 1);
   if (p.soberDays >= ALCOHOL_SOBER_DAYS) {
     removePlayerBuff(gs, ALCOHOL_DEBUFF);
+    // 记录「已彻底解除」：否则次日 onDailyStart 会因仍持有魔导书而重新挂上 debuff，
+    // 再数 14 天后重复播报一次解除提示。
+    gs.flags.alcoholSober = true;
     EventBus.emit(GE.TOAST_SHOW, { text: '🍺 连续 14 天未喝酒，酒精成瘾已消除', duration: 2400 });
     return;
   }

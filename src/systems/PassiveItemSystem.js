@@ -77,7 +77,6 @@ function wireHooks() {
     if (isSuppressed(gs, ref)) return;
     // 黄金浪属于「魔导书赋予该地块的特性」→ 算地块内容产出，参与【产出时】
     produce(gs, { ref, itemId: 'item_wheat', qty: 1 });
-    EventBus.emit(GE.TOAST_SHOW, { text: '🌾 黄金浪：经过麦浪 → 小麦 +1', duration: 1200 });
     devLog.info('[Passive] 黄金浪 经过田块', typeof ref === 'number' ? ref : `f:${ref.row},${ref.col}`, '→ 小麦 +1');
   });
 }

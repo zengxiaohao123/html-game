@@ -535,12 +535,12 @@ export class InfoPanel {
           extraTraits.push({ text: `💜 紫罗兰香气：${text}`, rarity: ITEMS.facility_lavender?.rarity || 3 });
         }
       }
-      renderContentRows(this.bodyWrap, fieldContentRows(gs, contentId, { suppressed, extraTraits, ref }), { maxHeight: '300px' });
+      renderContentRows(this.bodyWrap, fieldContentRows(gs, contentId, { suppressed, extraTraits, ref }));
       return;
     }
     // 家、帐篷等旧“地块内容”也走同一套特性行 UI（去掉旧的前缀/段落样式差异）
     if (ITEMS[contentId]?.tier1 === '地块内容') {
-      renderContentRows(this.bodyWrap, rowsFromDescription(descriptions.join('\n')), { maxHeight: '300px' });
+      renderContentRows(this.bodyWrap, rowsFromDescription(descriptions.join('\n')));
       return;
     }
     for (const desc of descriptions) {

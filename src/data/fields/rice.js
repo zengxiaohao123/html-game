@@ -50,8 +50,7 @@ export const RiceField = defineField({
         }
       });
       if (totalBase > 0) {
-        const msg = `🌱 每日 +${totalBase} 稻草` + (totalBless > 0 ? `（祝福 +${totalBless}）` : '');
-        toast(msg, 2200);
+        devLog.info('[rice] 每日 +', totalBase, '稻草', totalBless > 0 ? `（祝福 +${totalBless}）` : '');
       }
       devLog.info('[rice] base', totalBase, 'bless', totalBless);
       EventBus.emit(GE.INVENTORY_CHANGE);

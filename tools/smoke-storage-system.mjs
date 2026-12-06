@@ -151,6 +151,22 @@ console.log('\n═══ 7. 郁金香 / 蒲公英 / 幽怜草 / 南瓜已并入�
   gs.player.x = 0;
   gs.player.loc = { kind: 'outer', idx: 0 };
 
+  // 多株郁金香：按「当前结算价值」分堆，不同价值不叠放
+  setTile(gs, 0, 'facility_tulip', { tulipValues: [3, 3, 7] });
+  const grouped = getEntries(gs, 0);
+  check(grouped.length === 2, '不同当前价值的郁金香分成 2 个不可叠放条目', grouped.length);
+  const g7 = grouped.find((e) => e.value === 7);
+  const g3 = grouped.find((e) => e.value === 3);
+  check(g7?.qty === 1 && g3?.qty === 2, '同价值郁金香合并、不同价值分开', [g7?.qty, g3?.qty]);
+  const invBefore = InventorySystem.countItem(gs, 'item_tulip');
+  takeEntry(gs, 0, g3, 1);
+  const afterTake = getEntries(gs, 0);
+  check(InventorySystem.countItem(gs, 'item_tulip') === invBefore + 1
+    && afterTake.length === 2 && afterTake.find((e) => e.value === 3)?.qty === 1,
+  '按价值条目取走 1 株只扣该价值组');
+  takeAll(gs, 0);
+  check(gs.map.outerTiles[0].contentId === null, '多株郁金香一键取走后田块清空');
+
   setTile(gs, 0, 'facility_dandelion', { dandelionValue: 7 });
   gs.player.x = 7;
   gs.player.loc = { kind: 'outer', idx: 7 };

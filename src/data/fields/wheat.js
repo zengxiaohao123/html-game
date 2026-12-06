@@ -6,6 +6,7 @@
 // §13.2：友善超载惩罚「友善类收益归 0」明确排除小麦/水稻 —— 本产出不受惩罚影响。
 
 import { HookDispatcher } from '../../core/HookDispatcher.js';
+import { devLog } from '../../core/Logger.js';
 import { normalizeTerrain } from '../terrains.js';
 import { FieldEffects } from '../../systems/FieldEffects.js';
 import { produce } from '../../systems/ProduceSystem.js';
@@ -28,7 +29,7 @@ export const WheatField = defineField({
         qty = produce(gs, { ref, itemId: 'item_wheat', qty });
         total += qty;
       });
-      if (total > 0) toast(`🌾 每日 +${total} 小麦`, 2000);
+      if (total > 0) devLog.info('[wheat] 每日 +', total, '小麦');
     }, this);
 
     // 祝福即时触发一次（草地不加成，按物品库文案固定 ×3）

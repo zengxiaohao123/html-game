@@ -352,7 +352,7 @@ export function spawnCreature(gs, kind, opts = {}) {
   HookDispatcher.fire('onCreatureAdded', { gs, creature });
   EventBus.emit(GE.CREATURE_SPAWNED, { creature });
   EventBus.emit(GE.CAPACITY_CHANGE, { category: def.category, newCount: countByCategory(gs, def.category) });
-  EventBus.emit(GE.TOAST_SHOW, { text: `${def.emoji} 生成 ${def.name}`, duration: 1500 });
+  // 生成属于高频检查信息：写程序员日志，不再逐只冒泡
   devLog.info('[CreatureSystem.spawnCreature]', kind, creature.id);
   return creature;
 }
@@ -1319,7 +1319,6 @@ export function onDayEnd(gs) {
   // ── 2) 判定：成长值 / 心情值 / 畜产品产出 ──
   for (const c of gs.creatures) {
     if (!c || c.hp <= 0) continue;
-    const def = getCreatureDef(c.kind);
 
     // 心情 +1 的触发时机在鸡舍 onEnter hook（§13.4：玩家每次进入鸡舍心情 +1，每日限 1 次），
     // 不在此无条件结算；非鸡舍来源生物心情固定 0（BIO-002 L 列）。
@@ -1332,7 +1331,7 @@ export function onDayEnd(gs) {
         // 饥饿：心情 -1、成长值 +5（物品库 03 表 A21，2026-11-03 裁决确认）
         if (c.growthMax > 0) c.growth = (c.growth || 0) + 5;
         c.mood = Math.max(-5, (c.mood || 0) - 1);
-        EventBus.emit(GE.TOAST_SHOW, { text: `🐣 ${def?.name || '小鸡'} 没吃的，心情-1`, duration: 1200 });
+        devLog.info('[CreatureSystem] 饥饿心情-1:', c.id);
       }
     }
 
@@ -1443,7 +1442,6 @@ export function onDayStart(gs) {
       if (target.states.some(s => s && s.type === 'slime')) continue;
       target.states.push({ type: 'slime' });
       EventBus.emit(GE.TILE_UPDATED, { tileIdx: target.idx });
-      EventBus.emit(GE.TOAST_SHOW, { text: `🟢 史莱姆喷吐粘液到地块 ${target.idx}`, duration: 1500 });
       devLog.info('[CreatureSystem] slime spit mucus → tile', target.idx);
     }
   }

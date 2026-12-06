@@ -12,6 +12,8 @@ import { contentEntries, getTile, neighborRefs8, tileRefKey, refXY } from '../co
 import { ITEMS } from '../data/items.js';
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
+import { HookDispatcher } from '../core/HookDispatcher.js';
+import { devLog } from '../core/Logger.js';
 import { hasBook } from './GrimoireUtil.js';
 import { isTileDebuffImmune } from './GrimoireImmunity.js';
 import { fieldComponents, refsWithinManhattan } from './FieldLinks.js';
@@ -158,6 +160,9 @@ export function applyBlackberrySuppression(gs, opts = {}) {
       if (!nTile) continue;
       if (suppressTile(nTile, gs.day, gs, nb, { source: 'blackberry' })) applied += 1;
     }
+    if (targets.length) {
+      devLog.info('[Suppress] blackberry', tileRefKey(ref), '→', targets.map((r) => tileRefKey(r)).join(','));
+    }
   }
   if (applied > 0) EventBus.emit(GE.TILE_UPDATED);
   return applied;
@@ -243,3 +248,14 @@ export const SuppressSystem = {
   releaseBlackberry,
   clearAllSorrelSuppression,
 };
+
+// 地块级 hook 守卫：被【压制】的地块，其【进入时】【经过时】【受祝福时】特性统一不结算。
+// 覆盖所有地块内容（商店 / 魔法商店 / 帐篷 / 家 / 鸡舍等），不再只对田块生效。
+const SUPPRESSED_TILE_HOOKS = new Set(['onEnter', 'onPass', 'onBlessed']);
+HookDispatcher.registerFireGuard((hookType, params = {}) => {
+  if (!SUPPRESSED_TILE_HOOKS.has(hookType)) return false;
+  const gs = params.gs;
+  const ref = params.tileRef ?? params.tileIdx;
+  if (!gs || ref === undefined || ref === null) return false;
+  return isSuppressed(gs, ref);
+});

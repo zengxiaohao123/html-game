@@ -309,9 +309,9 @@ export class CodexPanel {
     // 图鉴中的田块只显示地块原始特性（与玩家进度无关、不受魔导书影响），且永不显示封禁红。
     if (entry.description) {
       if ((itemTab || this.activeTab === 'items') && entry.tier2 === '田块') {
-        renderContentRows(this.detailEl, fieldContentRows(null, entryId, { codex: true }), { maxHeight: '360px' });
+        renderContentRows(this.detailEl, fieldContentRows(null, entryId, { codex: true }));
       } else if ((itemTab || this.activeTab === 'items') && entry.tier1 === '地块内容') {
-        renderContentRows(this.detailEl, rowsFromDescription(entry.description), { maxHeight: '360px' });
+        renderContentRows(this.detailEl, rowsFromDescription(entry.description));
       } else {
         renderTermText(this.detailEl, entry.description, {
           tag: 'div',

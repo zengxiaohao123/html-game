@@ -135,10 +135,8 @@ function hitPea(gs, p, target, deaths) {
     CombatSystem.applyCold(target, gs, 2);
   }
   if (target.hp <= 0) deaths.markDead(target);
-  EventBus.emit(GE.TOAST_SHOW, {
-    text: `🫛 豌豆命中 ${target.name || target.kind || '敌人'}，造成 ${res?.hpDamage ?? 0} 点伤害`,
-    duration: 1200,
-  });
+  // 每次命中都冒泡会刷屏；伤害数据只写程序员日志，战果由击败/回合信息呈现
+  devLog.info('[Projectile] pea hit', target.name || target.kind || 'enemy', 'dmg', res?.hpDamage ?? 0);
 }
 
 /** 【逐层剥开】：每次命中叠 1 层，各层独立叠加但上限固定；刷新 2 天 */
@@ -172,10 +170,7 @@ function hitCabbage(gs, p, target, deaths) {
     if (target.hp > 0 && Math.random() < 0.45) spawnCabbage(gs, p.sourceRef, target);
   }
   if (target.hp <= 0) deaths.markDead(target);
-  EventBus.emit(GE.TOAST_SHOW, {
-    text: `🥬 卷心菜命中 ${target.name || target.kind || '敌人'}，造成 ${res?.hpDamage ?? 0} 点伤害`,
-    duration: 1200,
-  });
+  devLog.info('[Projectile] cabbage hit', target.name || target.kind || 'enemy', 'dmg', res?.hpDamage ?? 0);
 }
 
 /** 实时步进（由 RealtimeClock.onStep 调用） */
@@ -257,10 +252,14 @@ export function explodeAt(gs, opts = {}) {
     if (c.hp <= 0) deaths.markDead(c);
   }
   deaths.flush();
-  EventBus.emit(GE.TOAST_SHOW, {
-    text: affected.length ? `💥 轰炸命中 ${affected.length} 个敌人（最高 ${maxApplied} 点伤害）` : '💥 轰炸落空了',
-    duration: 1800,
-  });
+  if (affected.length) {
+    EventBus.emit(GE.TOAST_SHOW, {
+      text: `💥 轰炸命中 ${affected.length} 个敌人（最高 ${maxApplied} 点伤害）`,
+      duration: 1800,
+    });
+  } else {
+    devLog.info('[Projectile] 轰炸落空');
+  }
   return { hit: affected.map((c) => c.id), maxApplied };
 }
 

@@ -47,12 +47,22 @@ export const HOOK_TYPES = [
 // hookType → [{ cb, ctx }]
 const registry = new Map();
 
+// 地块级 fire 守卫（由 SuppressSystem 注册）：被【压制】的地块，其进入/经过/受祝福特性不结算
+const fireGuards = [];
+
 // 初始化 10 种 hook 类型的空数组
 for (const t of HOOK_TYPES) registry.set(t, []);
 
 export const HookDispatcher = {
   /** clearAll 的累计次数：供在模块初始化阶段注册 hook 的模块判断"是否需要补挂" */
   epoch: 0,
+  /**
+   * 注册 fire 守卫：在派发 hook 前判断本次载荷是否应整体跳过。
+   * 守卫不随 clearAll 清除（它描述的是规则，不是临时 hook）。
+   */
+  registerFireGuard(fn) {
+    if (typeof fn === 'function' && !fireGuards.includes(fn)) fireGuards.push(fn);
+  },
   /**
    * 注册 hook
    * @param {string} hookType 必须是 HOOK_TYPES 中的一个
@@ -77,6 +87,13 @@ export const HookDispatcher = {
   fire(hookType, params) {
     const list = registry.get(hookType);
     if (!list) return;
+    for (const guard of fireGuards) {
+      try {
+        if (guard(hookType, params)) return;
+      } catch (e) {
+        console.error('[HookDispatcher] fire guard threw:', e);
+      }
+    }
     const snapshot = list.slice();
     for (const { cb, ctx } of snapshot) {
       try {

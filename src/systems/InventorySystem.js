@@ -232,12 +232,13 @@ export function loadFromOutbox(gs) {
  * 从背包/出货箱里精确搬一批 entry（携带 value 等所有属性）
  * @returns {object|null} { itemId, qty, ...extra } 实际搬走的 entry 快照（qty 已调整）
  */
-function _takeEntryFromBag(gs, bagName, itemId, qty, tagKey = '') {
+function _takeEntryFromBag(gs, bagName, itemId, qty, tagKey = '', value = undefined) {
   const list = gs.inventory[bagName];
   if (!list || list.length === 0) return null;
-  // 找第一个匹配 entry（同 itemId + 同展示词条键的堆；value 由堆自身携带）
+  // 找第一个匹配 entry（同 itemId + 同展示词条键 + 同实例价值；value 由堆自身携带）
   const entryIdx = list.findIndex(e => e.itemId === itemId && e.qty > 0
-    && tagKeyOf(e.tags) === tagKey);
+    && tagKeyOf(e.tags) === tagKey
+    && (value === undefined ? e.value === undefined : e.value === value));
   if (entryIdx < 0) return null;
   const entry = list[entryIdx];
   const actualRemove = Math.min(qty, entry.qty);
@@ -252,12 +253,12 @@ function _takeEntryFromBag(gs, bagName, itemId, qty, tagKey = '') {
 /**
  * 在背包 <-> 出货箱之间搬移物品（完整保留 value / tags 等 entry 属性）
  */
-export function moveItemBetween(gs, from, to, itemId, qty, tagKey = '') {
+export function moveItemBetween(gs, from, to, itemId, qty, tagKey = '', value = undefined) {
   if (from === to) return false;
   if (qty <= 0) return false;
 
   // 从 from bag 里拿走完整 entry 快照（带 value / tags）
-  const snapshot = _takeEntryFromBag(gs, from, itemId, qty, tagKey);
+  const snapshot = _takeEntryFromBag(gs, from, itemId, qty, tagKey, value);
   if (!snapshot) return false;
 
   EventBus.emit(GE.INVENTORY_CHANGE, { type: 'remove', bag: from, itemId, qty: snapshot.qty });

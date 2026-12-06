@@ -39,7 +39,7 @@ export const CabbageField = defineField({
 
         // 1) 先 +2 卷心菜（走 produce：该格带【产出时】则本次 +1）
         produce(gs, { ref, itemId: 'item_cabbage', qty: 2 });
-        toast('🥬 每日 +2 卷心菜', 1500);
+        devLog.info('[cabbage] 每日 +2 卷心菜');
 
         const enemies = (gs.creatures || []).filter(c => c && c.hp > 0 && !c.dead && !c.housed
           && isHostileTo(FACTION.PARTY, factionOf(c)));
