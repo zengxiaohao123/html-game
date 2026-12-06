@@ -27,20 +27,12 @@ function removePlayerBuff(gs, buffId) {
 
 export function drinkAlcohol(gs) {
   if (!hasBook(gs, 'grimoire_alcohol')) return;
-  let b = playerBuffs(gs).find((x) => x.id === ALCOHOL_DEBUFF);
+  const b = playerBuffs(gs).find((x) => x.id === ALCOHOL_DEBUFF);
+  // 已康复（解除为终态）：饮酒不再重新成瘾，只结算本书的“使用酒类行动力 +1”
   if (!b) {
-    // 已解除成瘾后再次饮酒：重新成瘾并从第 1 天开始戒酒倒计时
-    gs.flags = gs.flags || {};
-    gs.flags.alcoholSober = false;
-    applyBuff({
-      buffId: ALCOHOL_DEBUFF,
-      target: gs.player,
-      gs,
-      duration: 99,
-      params: { stacks: 0, soberDays: 0, lastDrinkDay: 0, remainingSoberDays: ALCOHOL_SOBER_DAYS, displayTurns: null },
-    });
-    b = playerBuffs(gs).find((x) => x.id === ALCOHOL_DEBUFF);
-    if (!b) return;
+    gainStaminaFlat(gs, 1, { reason: 'alcohol' });
+    EventBus.emit(GE.STAT_CHANGE);
+    return;
   }
   b.params = {
     ...(b.params || {}), stacks: 0, soberDays: 0, lastDrinkDay: gs.day,

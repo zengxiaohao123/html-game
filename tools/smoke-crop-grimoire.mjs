@@ -87,6 +87,7 @@ import { getRealtimeClock } from '../src/systems/RealtimeClock.js';
 import * as InventorySystem from '../src/systems/InventorySystem.js';
 import { initPassiveItems } from '../src/systems/PassiveItemSystem.js';
 import { initCropGrimoires } from '../src/systems/CropGrimoireHooks.js';
+import { HookDispatcher } from '../src/core/HookDispatcher.js';
 import { isCreatureStunned } from '../src/systems/CreatureSystem.js';
 import * as PotatoSystem from '../src/systems/PotatoSystem.js';
 import * as TulipSystem from '../src/systems/TulipSystem.js';
@@ -341,6 +342,25 @@ head('6. 郁金香价值体系：波动 / 叠放 / 结算 / 负价值 / 强制�
     TulipSystem.tulipValues(tile(0)));
   TulipSystem.applyTulipFluctuation(gs, tile(0), 'daily');
   check(JSON.stringify(TulipSystem.tulipValues(tile(0))) === '[12,12]', '持简单！时【每一日开始时】不再波动');
+
+  // 叠放当回合：紧接的这次回合开始不波动，保持初始价值；下一次恢复波动
+  reset();
+  gs.day = 2;
+  gs.turn = 5;
+  put(0, TULIP);
+  give(SIMPLE);
+  TulipSystem.initTulipTile(gs, tile(0));
+  TulipSystem.stackTulip(gs, tile(0));
+  gs.turn = 6;
+  HookDispatcher.fire('onTurnStart', { gs, turn: 6 });
+  check(JSON.stringify(TulipSystem.tulipValues(tile(0))) === '[3,3]',
+    '叠放当回合不波动：新株保持初始价值 3', TulipSystem.tulipValues(tile(0)));
+  Math.random = () => 0.999;
+  gs.turn = 7;
+  HookDispatcher.fire('onTurnStart', { gs, turn: 7 });
+  Math.random = realRandom;
+  check(JSON.stringify(TulipSystem.tulipValues(tile(0))) === '[12,12]',
+    '下一次回合开始恢复正常波动', TulipSystem.tulipValues(tile(0)));
 
   // 两书同持：节点=每回合、区间取泡沫 -11~+18
   reset();

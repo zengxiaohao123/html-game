@@ -98,6 +98,7 @@ import { initPassiveItems, syncPumpkin } from '../src/systems/PassiveItemSystem.
 import { FieldAuraSystem } from '../src/systems/FieldAuraSystem.js';
 import { expandMapInPlace, EXPAND_AXIS } from '../src/systems/MapExpandSystem.js';
 import { isSuppressed, releaseBlackberry } from '../src/systems/SuppressSystem.js';
+import { enterShop } from '../src/systems/ShopSystem.js';
 import {
   blueRadiusFor, isInBlueBreath, isTileCenterInBlueBreath, syncBlueBreath, syncCreatureBlueAura,
 } from '../src/systems/BlueBreathSystem.js';
@@ -108,6 +109,7 @@ import { harvestCropBeforeRemove } from '../src/systems/CropHarvest.js';
 import { placeContent, clearContent } from '../src/systems/BuildSystem.js';
 import { migrateGS } from '../src/state/migrate.js';
 import { harvestPotato } from '../src/systems/PotatoSystem.js';
+import { storedPeaTotal } from '../src/systems/PeaGrimoires.js';
 import { getEntries, takeAll } from '../src/systems/StorageSystem.js';
 import { POOLS } from '../src/data/items.js';
 import { createEl } from '../src/ui/dom.js';
@@ -273,6 +275,7 @@ head('4b. 审判：黑莓压制扩大至全部地块内容（商店 / 家等设�
   dayStart();
   check(isSuppressed(gs, nb[0]), '审判：相邻的家被压制');
   check(isSuppressed(gs, nb[1]), '审判：相邻的商店被压制');
+  check(enterShop(gs, nb[1]).reason === 'suppressed', '被压制的商店：进入特性实际失效');
   const gold0 = gs.player.gold || 0;
   passTile(nb[0]);
   check(gs.player.gold === gold0, '被压制的家：经过特性不结算');
@@ -280,6 +283,24 @@ head('4b. 审判：黑莓压制扩大至全部地块内容（商店 / 家等设�
   passTile(nb[0]);
   check(gs.player.gold === gold0 + 1, '解除压制后家的经过特性恢复');
   gs.inventory.items = [];
+}
+
+// ════════════════════════════════════════════════════════════
+head('4c. 豌豆：跨日 turn 归零后不再误判「冷却未到」');
+{
+  reset();
+  gs.day = 3;
+  gs.turn = 0;
+  put(ANCHOR, 'facility_pea');
+  at(ANCHOR).contentState = {};
+  HookDispatcher.fire('onUseSkill', { gs });
+  const n1 = storedPeaTotal(at(ANCHOR));
+  check(n1 > 0, '首次技能触发产出', n1);
+  gs.day = 4;
+  gs.turn = 0; // 跨日：turn 归零
+  HookDispatcher.fire('onUseSkill', { gs });
+  const n2 = storedPeaTotal(at(ANCHOR));
+  check(n2 > n1, '跨日后首次技能仍能正常产出（旧回合记录作废）', { n1, n2 });
 }
 
 // ════════════════════════════════════════════════════════════

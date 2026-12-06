@@ -539,8 +539,10 @@ export class InfoPanel {
       return;
     }
     // 家、帐篷等旧“地块内容”也走同一套特性行 UI（去掉旧的前缀/段落样式差异）
+    // 被【压制】时与田块一致：整条红底 + 红色删除线
     if (ITEMS[contentId]?.tier1 === '地块内容') {
-      renderContentRows(this.bodyWrap, rowsFromDescription(descriptions.join('\n')));
+      const suppressed = (ref !== undefined && ref !== null && gs) ? isSuppressed(gs, ref) : false;
+      renderContentRows(this.bodyWrap, rowsFromDescription(descriptions.join('\n'), { suppressed }));
       return;
     }
     for (const desc of descriptions) {
@@ -811,7 +813,15 @@ export class InfoPanel {
 
       if (contentId === 'resource_shop') {
         // L-04 / §11.1：入口仅限踩在【商店】地块上，其他位置不可进入
-        if (refsEqual(playerRef(gs), ref)) {
+        // 被【压制】时【进入时】特性失效：即使踩在格上也不能进入
+        const suppressedShop = ref !== undefined && ref !== null && isSuppressed(gs, ref);
+        if (suppressedShop) {
+          createEl('div', {
+            style: { fontSize: '12px', color: '#b03030', textAlign: 'center', margin: '4px 0' },
+            text: '（该地块被【压制】：进入商店的特性失效）',
+            parent: this.bodyWrap,
+          });
+        } else if (refsEqual(playerRef(gs), ref)) {
           createEl('button', {
             class: 'action-btn',
             style: { width: '100%', fontSize: '14px' },
@@ -831,8 +841,15 @@ export class InfoPanel {
           });
         }
       } else if (contentId === 'resource_magic_shop') {
-        // §11.2：魔法商店同样仅能踩格进入
-        if (refsEqual(playerRef(gs), ref)) {
+        // §11.2：魔法商店同样仅能踩格进入；被【压制】时进入特性失效
+        const suppressedMagic = ref !== undefined && ref !== null && isSuppressed(gs, ref);
+        if (suppressedMagic) {
+          createEl('div', {
+            style: { fontSize: '12px', color: '#b03030', textAlign: 'center', margin: '4px 0' },
+            text: '（该地块被【压制】：进入魔法商店的特性失效）',
+            parent: this.bodyWrap,
+          });
+        } else if (refsEqual(playerRef(gs), ref)) {
           createEl('button', {
             class: 'action-btn',
             style: { width: '100%', fontSize: '14px' },

@@ -96,6 +96,26 @@ export function tulipStacks(tile) {
   return Math.max(0, tulipCount(tile) - 1);
 }
 
+/** 新放置 / 叠放的郁金香：标记“下一回合开始”不参与波动（当回合保持初始价值） */
+function markNoFluctTurn(gs, tile) {
+  const cs = tile.contentState || (tile.contentState = {});
+  cs.tulipNoFluctDay = Number(gs.day) || 0;
+  cs.tulipNoFluctTurn = (Number(gs.turn) || 0) + 1;
+}
+
+/** 到点消费标记：仅跳过紧接着的那一次回合开始波动，之后正常波动 */
+export function consumeTulipNoFluct(gs, tile) {
+  const cs = tile?.contentState;
+  if (!cs) return false;
+  if (Number(cs.tulipNoFluctDay) === Number(gs.day)
+    && Number(cs.tulipNoFluctTurn) === Number(gs.turn)) {
+    cs.tulipNoFluctDay = null;
+    cs.tulipNoFluctTurn = null;
+    return true;
+  }
+  return false;
+}
+
 /** 新放置的郁金香：写入独立的初始价值 */
 export function initTulipTile(gs, tile) {
   if (!tile) return;
@@ -104,6 +124,7 @@ export function initTulipTile(gs, tile) {
   delete cs.tulipValue;
   delete cs.tulipStacks;
   cs.tulipInit = true;
+  markNoFluctTurn(gs, tile);
   syncPumpkin(gs);
 }
 
@@ -121,6 +142,7 @@ export function stackTulip(gs, tile) {
   const v = tulipInitialValue(gs);
   values.push(v);
   cs.tulipInit = true;
+  markNoFluctTurn(gs, tile);
   syncPumpkin(gs);
   return { ok: true, count: values.length, value: v, values: values.slice() };
 }
@@ -328,6 +350,7 @@ export const TulipSystem = {
   tulipStacks,
   initTulipTile,
   stackTulip,
+  consumeTulipNoFluct,
   applyTulipFluctuation,
   maybeForceRemoveTulip,
   settleTulipValue,

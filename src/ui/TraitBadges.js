@@ -69,12 +69,12 @@ function cleanTraitText(text) {
 }
 
 /** 把普通物品/设施描述转换成与田块特性一致的 rows */
-export function rowsFromDescription(description, { rarity = 1, kind = 'trait' } = {}) {
+export function rowsFromDescription(description, { rarity = 1, kind = 'trait', suppressed = false } = {}) {
   return String(description || '')
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((text) => ({ text, kind, rarity }));
+    .map((text) => ({ text, kind, rarity, suppressed }));
 }
 
 /**

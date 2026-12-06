@@ -38,6 +38,7 @@ import { ITEM_TO_VEHICLE } from '../data/vehicles.js';
 import { weekKey } from './CalendarSystem.js';
 import { addGold, getGold } from './GoldSystem.js';
 import { getItemValue } from './ValueSystem.js';
+import { isSuppressed } from './SuppressSystem.js';
 import {
   getTile,
   contentEntries,
@@ -309,6 +310,11 @@ export function refreshShop(gs, ref, opts = {}) {
 
 /** 进入商店（记录已访问 + 回合禁入判定） */
 export function enterShop(gs, ref) {
+  // 【压制】禁用该地块全部特性：商店 / 魔法商店的【进入时】特性同样失效
+  if (isSuppressed(gs, ref)) {
+    EventBus.emit(GE.TOAST_SHOW, { text: '（该地块被【压制】：进入商店的特性失效）', duration: 1800 });
+    return { ok: false, reason: 'suppressed' };
+  }
   const shop = getShop(gs, ref);
   if (!shop) return { ok: false, reason: 'notShop' };
 

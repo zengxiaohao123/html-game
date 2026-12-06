@@ -62,6 +62,11 @@ function wireHooks() {
     for (const { ref, tile } of contentEntries(gs)) {
       if (tile?.contentId !== TulipSystem.TULIP_ID) continue;
       if (isSuppressed(gs, ref)) continue; // 【压制】禁用该地块所有特性
+      // 刚放置 / 刚叠放的郁金香：当回合保持初始价值，不参与紧接着的这次回合波动
+      if (TulipSystem.consumeTulipNoFluct(gs, tile)) {
+        devLog.info('[tulip] 叠放当回合不波动 → 保持初始价值');
+        continue;
+      }
       applyTulipFluctuation(gs, tile, 'turn', ref);
     }
   });

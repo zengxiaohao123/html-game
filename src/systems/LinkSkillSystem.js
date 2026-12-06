@@ -19,6 +19,7 @@
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
 import { devLog } from '../core/Logger.js';
+import { HookDispatcher } from '../core/HookDispatcher.js';
 import { getSkill, SKILLS, resolveSkillOwnerId } from '../data/characters.js';
 import { FACTION, factionOf, isHostileTo } from '../data/factions.js';
 import {
@@ -427,6 +428,9 @@ export function fireLinkSkill(gs, key) {
   gs.linkSkillCooldowns[entry.key] = skill.cooldown || 0;
 
   devLog.info('[LinkSkillSystem] 结算', skill.name, '实例', entry.key, '→', result);
+  // HookDispatcher 契约：onUseSkill = 普通技能 + 连携技（不含天赋）——
+  // 豌豆等「使用技能时」田块特性必须能在连携技结算后触发。
+  HookDispatcher.fire('onUseSkill', { gs, skillId: skill.id, link: true });
   return { ok: true, result };
 }
 

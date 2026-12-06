@@ -37,12 +37,18 @@ export const PeaField = defineField({
           return;
         }
         const state = stateOf(tile);
-        const lastTurn = state.peaLastSkillTurn ?? -999;
-        if (gs.turn - lastTurn < 2) {
-          devLog.info('[pea] skip：2 回合冷却未到（turn', gs.turn, '/ last', lastTurn, '）');
+        const turn = Number(gs.turn) || 0;
+        const day = Number(gs.day) || 0;
+        const lastTurn = Number(state.peaLastSkillTurn ?? -999);
+        const lastDay = Number(state.peaLastSkillDay ?? -1);
+        // 跨日 gs.turn 会归零：旧回合数必须作废，否则会误判“冷却未到”而看起来永久失效
+        const stale = !Number.isFinite(lastTurn) || lastDay !== day || turn < lastTurn;
+        if (!stale && turn - lastTurn < 2) {
+          devLog.info('[pea] skip：2 回合冷却未到（day', day, 'turn', turn, '/ last day', lastDay, 'turn', lastTurn, '）');
           return;
         }
-        state.peaLastSkillTurn = gs.turn;
+        state.peaLastSkillTurn = turn;
+        state.peaLastSkillDay = day;
         const r = triggerPeaField(gs, ref, tile);
         devLog.info('[pea] tile', tileRefKey(ref), r.variant, 'x', r.added, '(turn', gs.turn, '), now', storedPeaTotal(tile));
         refreshTile(gs, ref);

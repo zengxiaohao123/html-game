@@ -9,7 +9,7 @@
 import { HookDispatcher } from '../../core/HookDispatcher.js';
 import { devLog } from '../../core/Logger.js';
 import { contentEntries, tileRefKey } from '../../core/TileAccess.js';
-import { applyTulipFluctuation, tulipDisplayValue } from '../../systems/TulipSystem.js';
+import { applyTulipFluctuation, consumeTulipNoFluct, tulipDisplayValue } from '../../systems/TulipSystem.js';
 import { isSuppressed } from '../../systems/SuppressSystem.js';
 import { defineField, flagKey, getTile, refreshTile, registerSelfHook, toast } from './fieldKit.js';
 
@@ -24,6 +24,11 @@ export const TulipField = defineField({
         if (t.contentId !== this.id) continue;
         // 【压制】禁用该地块所有特性，不做例外
         if (isSuppressed(gs, ref)) continue;
+        // 刚放置 / 刚叠放：下一次波动延后，先保持初始价值
+        if (consumeTulipNoFluct(gs, t)) {
+          devLog.info('[tulip] 放置当回合不波动 → 保持初始价值');
+          continue;
+        }
         const key = flagKey(this.id, 'onDailyStart');
         if (t.dailyFlags[key]) continue;
         t.dailyFlags[key] = true;
