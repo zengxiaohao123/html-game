@@ -63,30 +63,54 @@ export function renderStateBadges(parent, states, opts = {}) {
   return row;
 }
 
+/** 去掉描述行自带的 · / • / - / * 前缀，统一由特性行 UI 排版 */
+function cleanTraitText(text) {
+  return String(text ?? '').replace(/^[\s·•\-*]+/, '').trimEnd();
+}
+
+/** 把普通物品/设施描述转换成与田块特性一致的 rows */
+export function rowsFromDescription(description, { rarity = 1, kind = 'trait' } = {}) {
+  return String(description || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((text) => ({ text, kind, rarity }));
+}
+
 /**
  * 地块内容行渲染（特性 / 非特性说明）：
  *   · 特性行按来源稀有度上底色；被封禁时整条红底 + 红色删除线；
  *   · 非特性说明保持原色（不参与封禁）；
  *   · 行内【术语】统一走 TermText。
+ *   · 所有描述统一去掉“· / • / - / *”前缀，只用一套特性行 UI；
+ *   · 特性列表放在独立滚动容器里，内容过多时由玩家手动滚动，不影响页面其它区域。
  * @param {HTMLElement} parent
  * @param {Array<{text:string, kind:'trait'|'note', rarity:number, suppressed:boolean, activation?:boolean}>} rows
+ * @param {{maxHeight?: string}} [opts]
  */
-export function renderContentRows(parent, rows) {
+export function renderContentRows(parent, rows, opts = {}) {
+  const box = createEl('div', {
+    class: 'trait-scroll',
+    parent,
+  });
+  if (opts.maxHeight) box.style.maxHeight = opts.maxHeight;
   for (const r of rows || []) {
+    const text = cleanTraitText(r.text);
+    if (!text) continue;
     if (r.kind === 'note') {
-      renderTermText(parent, r.text, { tag: 'div', class: 'facility-desc-row' });
+      renderTermText(box, text, { tag: 'div', class: 'facility-desc-row' });
       continue;
     }
     const el = createEl('div', {
       class: r.suppressed ? ['trait-line', 'is-suppressed'] : 'trait-line',
-      parent,
+      parent: box,
     });
     el.style.background = r.suppressed ? SUPPRESSED_FILL : rarityFill(r.rarity);
     if (r.suppressed) {
       el.style.textDecoration = 'line-through';
       el.style.color = SUPPRESSED_TEXT;
     }
-    renderTermText(el, r.text);
+    renderTermText(el, text);
     // 条件型激活：行末追加彩色状态后缀；被禁用（删除线）时不显示激活态
     if (typeof r.activation === 'boolean' && !r.suppressed) {
       createEl('span', {

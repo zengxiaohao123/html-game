@@ -7,12 +7,12 @@
 //   · 储存以「条目」表示：{ itemId, qty, value?, tags? }
 //     - 新数据写在 tile.contentState.storage（数组）
 //     - 旧数据（strawberryStored / potatoStored / eggStored…）通过适配器合并读取，取走时回写旧字段
-//   · 「进入时」= 站在该格期间均可查看/取走，可反复开/关窗口
-//   · 草莓等「满时取走」田块：未满时禁用普通鼠标取走与一键取走
-//   · 被【压制】时不可查看储存，已打开的窗口由 UI 关闭
-//   · 薯道难：任意土豆田块都能打开公共池，实际容量按土豆规则，理论上限仍是 30×99
+//   · 「进入时」= 站在该格期间方可取走；「随时采摘」= 任意位置可取走
+//   · 啤酒花只有【经过时】自动取走，没有手动取走特性 → 可查看，不可手动取走
+//   · 草莓等「满时取走」田块：未满时不可取走，满仓后仅允许整条取走
+//   · 查看不设限；取走特性被禁用（压制 / 蘑菇在水面且无顽强生存力）时「可看不可取」
 
-import { getTile, contentEntries, playerRef, refsEqual, isFenceRef } from '../core/TileAccess.js';
+import { getTile, contentEntries, playerRef, refsEqual, isFenceRef, fenceIdxOf } from '../core/TileAccess.js';
 import { ITEMS } from '../data/items.js';
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
@@ -33,6 +33,8 @@ import { HOPS_MAX } from '../data/fields/hops.js';
 import { MUSHROOM_MAX } from '../data/fields/mushroom.js';
 import { strawberryCapacity, takeConnectedStrawberries } from './StrawberryGrimoires.js';
 import { hasBook } from './GrimoireUtil.js';
+import { isSuppressed } from './SuppressSystem.js';
+import { normalizeTerrain } from '../data/terrains.js';
 import { drawFromPool } from './RandomPool.js';
 
 /** 储存箱理论格数与每格叠放上限 */
@@ -73,7 +75,8 @@ export const STORAGE_META = {
     title: '啤酒花',
     cap: HOPS_MAX,
     viewRule: 'onTile',
-    takeRule: 'onTile',
+    takeRule: 'none',           // 特性只有【经过时】自动取走，没有手动取走
+    takeTrait: '【经过时】自动取走',
     entries: [{ itemId: 'item_hops', legacyKey: 'hopsStored' }],
   },
   facility_mushroom: {
@@ -113,8 +116,9 @@ export const STORAGE_META = {
   },
   facility_dandelion: {
     title: '蒲公英',
-    viewRule: 'onTile',
-    takeRule: 'onTile',
+    viewRule: 'anytime',        // 【可以随时采摘】
+    takeRule: 'anytime',
+    takeTrait: '可以随时采摘',
     destroyOnEmpty: true,
     entries: [{ itemId: 'item_dandelion', special: 'clearTile' }],
   },
@@ -295,27 +299,66 @@ export function canViewStorage(gs, ref) {
   return !!tile && !!storageMetaOf(tile.contentId);
 }
 
-/** 该储存箱当前是否允许取走（站位 / 草莓满仓等合法性在点击取走时校验） */
-export function canTakeStorage(gs, ref) {
+/**
+ * 取走特性是否仍生效。
+ * 只检查会禁用田块特性的状态：压制；蘑菇在水面且没有《顽强生存力》。
+ * 不影响“查看”——查看始终允许。
+ */
+function storageTakeTraitDisabled(gs, ref) {
+  if (isSuppressed(gs, ref)) return true;
+  const tile = getTile(gs, ref);
+  if (tile?.contentId === 'facility_mushroom'
+    && normalizeTerrain(tile.terrain) === 'terrain_water'
+    && !hasBook(gs, 'grimoire_tenacity')) return true;
+  return false;
+}
+
+/** 取走规则的玩家可读文案 */
+export function takeRuleTextOf(gs, ref) {
+  const meta = storageMetaOf(getTile(gs, ref)?.contentId);
+  if (!meta) return '';
+  if (meta.takeRule === 'none') return '只有【经过时】自动取走，不能手动取走';
+  if (meta.takeRule === 'anytime') return meta.takeTrait ? `${meta.takeTrait}（任意位置可取走）` : '随时可取走';
+  if (meta.takeRule === 'full') return `【进入时】储存满 ${capacityOf(gs, ref)} 个后可整条取走（同箱其它产物不受影响）`;
+  return '【进入时】站在该格可取走';
+}
+
+/** 基础取走限制：没有手动取走特性 / 取走特性失效 / 需要站格但不在该格 */
+function baseTakeBlockReasonOf(gs, ref) {
   const tile = getTile(gs, ref);
   const meta = storageMetaOf(tile?.contentId);
-  if (!tile || !meta) return false;
-  if (meta.viewRule !== 'anytime' && !refsEqual(playerRef(gs), ref)) return false;
-  if (meta.takeRule === 'full') return isStorageFull(gs, ref);
-  return true;
+  if (!tile || !meta) return '该地块没有储存内容';
+  if (meta.takeRule === 'none') return '该田块没有手动取走特性（啤酒花经过时自动收取）';
+  if (storageTakeTraitDisabled(gs, ref)) return '田块特性失效：可查看，不可取走';
+  if (meta.viewRule !== 'anytime' && !refsEqual(playerRef(gs), ref)) {
+    return '需要站在该田块上才能取走';
+  }
+  return null;
+}
+
+/** 当前是否还有至少一个条目可以取走；用于「一键取走」按钮/状态条 */
+export function takeBlockReasonOf(gs, ref) {
+  const base = baseTakeBlockReasonOf(gs, ref);
+  if (base) return base;
+  const meta = storageMetaOf(getTile(gs, ref)?.contentId);
+  if (meta?.takeRule === 'full' && !isStorageFull(gs, ref)) {
+    const hasOther = getEntries(gs, ref).some((e) => !(meta.takeRule === 'full' && e.itemId === 'item_strawberry'));
+    if (!hasOther) return '储存未满，暂时无法取走';
+  }
+  return null;
+}
+
+/** 该储存箱当前是否允许取走（站位 / 特性生效 / 草莓满仓等） */
+export function canTakeStorage(gs, ref) {
+  return takeBlockReasonOf(gs, ref) === null;
 }
 
 /** 取走被拒绝时给出明确反馈（打开窗口时不再拦截） */
-function notifyTakeBlocked(gs, ref) {
-  const tile = getTile(gs, ref);
-  const meta = storageMetaOf(tile?.contentId);
-  let text = '该储存箱暂时无法取走';
-  if (meta && meta.viewRule !== 'anytime' && !refsEqual(playerRef(gs), ref)) {
-    text = '需要站在该田块上才能取走';
-  } else if (meta?.takeRule === 'full' && !isStorageFull(gs, ref)) {
-    text = '储存未满，暂时无法取走';
-  }
-  EventBus.emit(GE.TOAST_SHOW, { text, duration: 1800 });
+function notifyTakeBlocked(gs, ref, reason = null) {
+  EventBus.emit(GE.TOAST_SHOW, {
+    text: reason || takeBlockReasonOf(gs, ref) || '该储存箱暂时无法取走',
+    duration: 1800,
+  });
 }
 
 /** 单个条目的可叠放上限：遵循物品本身规则（此处默认 99） */
@@ -327,7 +370,9 @@ export function stackLimitOf(itemId) {
 
 function notifyTile(gs, ref) {
   if (typeof ref === 'number') EventBus.emit(GE.TILE_UPDATED, { tileIdx: ref });
-  else if (isFenceRef(ref)) EventBus.emit(GE.FENCE_TILE_UPDATED, { tileRef: ref });
+  else if (isFenceRef(ref)) {
+    EventBus.emit(GE.FENCE_TILE_UPDATED, { tileRef: ref, fenceIdx: fenceIdxOf(gs, ref) });
+  }
 }
 
 function clearTile(gs, ref, tile) {
@@ -355,7 +400,8 @@ function clearTile(gs, ref, tile) {
 export function takeModeOf(gs, ref, entry) {
   if (!entry || !canViewStorage(gs, ref)) return 'none';
   const meta = storageMetaOf(getTile(gs, ref)?.contentId);
-  if (meta?.takeRule === 'full' && entry.itemId === 'item_strawberry') {
+  if (!meta || meta.takeRule === 'none' || storageTakeTraitDisabled(gs, ref)) return 'none';
+  if (meta.takeRule === 'full' && entry.itemId === 'item_strawberry') {
     return isStorageFull(gs, ref) ? 'allOnly' : 'none';
   }
   // 站位等合法性不在这里禁用：点击取走时由 takeEntry 统一提示
@@ -374,9 +420,15 @@ export function takeEntry(gs, ref, entry, qty) {
   if (!entry || !canViewStorage(gs, ref)) return 0;
   const tile = getTile(gs, ref);
   if (!tile) return 0;
-  // 合法取走检查：玩家点击储存箱物品 / 一键取走时才判定
-  if (!canTakeStorage(gs, ref)) { notifyTakeBlocked(gs, ref); return 0; }
+  // 基础合法性：站位 / 取走特性是否失效 / 该田块有没有手动取走特性
+  const baseBlock = baseTakeBlockReasonOf(gs, ref);
+  if (baseBlock) { notifyTakeBlocked(gs, ref, baseBlock); return 0; }
   const meta = storageMetaOf(tile.contentId);
+  // 草莓等「满时取走」条目单独判定；同箱其它产物不受影响
+  if (meta?.takeRule === 'full' && entry.itemId === 'item_strawberry' && !isStorageFull(gs, ref)) {
+    notifyTakeBlocked(gs, ref, '储存未满，暂时无法取走');
+    return 0;
+  }
 
   let n = Math.max(0, Math.floor(Number(qty) || 0));
   if (n <= 0) return 0;
@@ -512,10 +564,11 @@ export function takeEntry(gs, ref, entry, qty) {
   return actual;
 }
 
-/** 一键取走：始终可点击，按规则逐项尝试；规则不允许的条目不会被取走 */
+/** 一键取走：按规则逐项尝试；规则不允许的条目不会被取走，其它条目照常取走 */
 export function takeAll(gs, ref) {
   if (!canViewStorage(gs, ref)) return 0;
-  if (!canTakeStorage(gs, ref)) { notifyTakeBlocked(gs, ref); return 0; }
+  const block = takeBlockReasonOf(gs, ref);
+  if (block) { notifyTakeBlocked(gs, ref, block); return 0; }
   const entries = getEntries(gs, ref);
   let total = 0;
   for (const e of entries) {

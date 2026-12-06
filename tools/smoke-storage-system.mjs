@@ -52,26 +52,29 @@ console.log('═══ 1. 元数据与查看规则（进入时 = 站在该格）
   setTile(gs, 0, 'facility_strawberry', { strawberryStored: 3 });
   setTile(gs, 1, 'facility_strawberry', { strawberryStored: 1 });
   check(canViewStorage(gs, 0) === true, '站在该格 → 可查看');
-  check(canViewStorage(gs, 1) === false, '不在该格 → 不可查看');
-  check(capacityOf(gs, 0) === 5, '草莓实际上限 5');
+  check(canViewStorage(gs, 1) === true, '不在该格 → 仍可查看（查看不设限）');
+  const berryCap = capacityOf(gs, 0);
+  check(berryCap >= 5, `草莓实际上限 ${berryCap}（含魔导书加成）`);
 
   gs.map.outerTiles[0].contentState.suppressUntilDay = gs.day;
-  check(canViewStorage(gs, 0) === false, '被【压制】→ 不可查看');
+  check(canViewStorage(gs, 0) === true, '被【压制】→ 仍可查看');
+  check(canTakeStorage(gs, 0) === false, '被【压制】→ 取走特性失效，可看不可取');
 }
 
 console.log('\n═══ 2. 草莓：满仓才可取走 ═══');
 {
   const gs = fresh();
   const t = setTile(gs, 0, 'facility_strawberry', { strawberryStored: 3 });
-  check(isStorageFull(gs, 0) === false, '3/5 未满');
+  const cap = capacityOf(gs, 0);
+  check(isStorageFull(gs, 0) === false, `3/${cap} 未满`);
   check(canTakeStorage(gs, 0) === false, '未满 → 禁用全部取走');
   check(takeAll(gs, 0) === 0, '未满时一键取走无效');
 
-  t.contentState.strawberryStored = 5;
-  check(isStorageFull(gs, 0) === true, '5/5 已满');
+  t.contentState.strawberryStored = cap;
+  check(isStorageFull(gs, 0) === true, `${cap}/${cap} 已满`);
   check(canTakeStorage(gs, 0) === true, '已满 → 允许取走');
   const got = takeAll(gs, 0);
-  check(got === 5 && InventorySystem.countItem(gs, 'item_strawberry') === 5, `一键取走 5 个草莓（实际 ${got}）`);
+  check(got === cap && InventorySystem.countItem(gs, 'item_strawberry') === cap, `一键取走 ${cap} 个草莓（实际 ${got}）`);
   check(t.contentState.strawberryStored === 0, '取走后旧字段归零');
 }
 
@@ -128,6 +131,8 @@ console.log('\n═══ 6. 多格展开与总容量 ═══');
   check(totalStored(gs, 0) === 100, '总储存按个数累计');
   const cap = capacityOf(gs, 0);
   check(Number.isFinite(cap) && cap > 0, `啤酒花容量 ${cap}`);
+  check(canViewStorage(gs, 0) === true, '啤酒花可查看');
+  check(canTakeStorage(gs, 0) === false, '啤酒花只有经过时自动取走，不能手动取走');
 }
 
 console.log('\n═══ 7. 郁金香 / 蒲公英 / 幽怜草 / 南瓜已并入储存类 ═══');
@@ -147,10 +152,16 @@ console.log('\n═══ 7. 郁金香 / 蒲公英 / 幽怜草 / 南瓜已并入�
   gs.player.loc = { kind: 'outer', idx: 0 };
 
   setTile(gs, 0, 'facility_dandelion', { dandelionValue: 7 });
+  gs.player.x = 7;
+  gs.player.loc = { kind: 'outer', idx: 7 };
+  check(canViewStorage(gs, 0) === true && canTakeStorage(gs, 0) === true,
+    '蒲公英可以随时采摘：不在该格也能查看与取走');
   const dand = getEntries(gs, 0);
   check(dand.length === 1 && dand[0].value === 7, '蒲公英单价进入储存条目');
   takeAll(gs, 0);
   check(gs.map.outerTiles[0].contentId === null, '蒲公英取走后田块清空');
+  gs.player.x = 0;
+  gs.player.loc = { kind: 'outer', idx: 0 };
 
   setTile(gs, 0, 'facility_ghost_grass', { ghostValue: 28 });
   const ghost = getEntries(gs, 0);
@@ -180,12 +191,12 @@ console.log('\n═══ 8. 草莓混箱：未满只锁草莓，其它产物可�
   check(got === 1 && InventorySystem.countItem(gs, 'item_potato') === beforePotato + 1 && t.contentState.strawberryStored === 3,
     '一键取走只取走土豆，草莓保留', { got, left: t.contentState.strawberryStored });
 
-  t.contentState.strawberryStored = 5;
+  t.contentState.strawberryStored = capacityOf(gs, 0);
   const berry2 = getEntries(gs, 0).find((e) => e.itemId === 'item_strawberry');
   check(takeEntry(gs, 0, berry2, 1) === 0, '满仓后仍不能用左键单个取草莓');
   const beforeBerry = InventorySystem.countItem(gs, 'item_strawberry');
-  check(takeEntry(gs, 0, berry2, berry2.qty) === 5, '满仓后 Ctrl 整条取走 5 个草莓');
-  check(InventorySystem.countItem(gs, 'item_strawberry') === beforeBerry + 5, '草莓进入背包');
+  check(takeEntry(gs, 0, berry2, berry2.qty) === berry2.qty, `满仓后 Ctrl 整条取走 ${berry2.qty} 个草莓`);
+  check(InventorySystem.countItem(gs, 'item_strawberry') === beforeBerry + berry2.qty, '草莓进入背包');
 }
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);

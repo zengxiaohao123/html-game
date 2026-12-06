@@ -13,7 +13,7 @@ import { CREATURES } from '../../data/creatures.js';
 import { CATEGORY_TABS } from '../CategoryBar.js';
 import { createStandardPanel } from './_panelHelper.js';
 import { createEl, iconEl } from '../dom.js';
-import { renderTraitBadges, renderContentRows } from '../TraitBadges.js';
+import { renderTraitBadges, renderContentRows, rowsFromDescription } from '../TraitBadges.js';
 import { renderTermText } from '../TermText.js';
 import { fieldContentRows, rarityFill } from '../../data/fieldTraits.js';
 
@@ -309,7 +309,9 @@ export class CodexPanel {
     // 图鉴中的田块只显示地块原始特性（与玩家进度无关、不受魔导书影响），且永不显示封禁红。
     if (entry.description) {
       if ((itemTab || this.activeTab === 'items') && entry.tier2 === '田块') {
-        renderContentRows(this.detailEl, fieldContentRows(null, entryId, { codex: true }));
+        renderContentRows(this.detailEl, fieldContentRows(null, entryId, { codex: true }), { maxHeight: '360px' });
+      } else if ((itemTab || this.activeTab === 'items') && entry.tier1 === '地块内容') {
+        renderContentRows(this.detailEl, rowsFromDescription(entry.description), { maxHeight: '360px' });
       } else {
         renderTermText(this.detailEl, entry.description, {
           tag: 'div',

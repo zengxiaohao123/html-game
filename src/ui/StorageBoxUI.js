@@ -6,11 +6,11 @@
 //     正在操作的窗口层级最高；拒绝鼠标穿透
 //   · 3 行 × 10 列 = 30 格，每格最多 99（按物品叠放规则）
 //   · 左键 = 取 1；右键 = 取该格一半（向上取整）；Ctrl+左键 = 取该格全部；
-//     右侧「一键取走」始终可点，点击后按规则逐项尝试，规则不允许就取不走
+//     右侧「一键取走」在规则允许时可用；规则不允许时禁用并显示原因
 //   · 草莓：未满时该物品不可取；满仓后只允许 Ctrl+左键整条取走或一键取走；
 //     箱内其它物品不受草莓规则影响
 //   · 每格左上角统一显示该物品当前单价（不是总价）
-//   · 查看不设限：离开田块 / 被【压制】都不关闭窗口；点击取走时才校验站位与满仓规则
+//   · 查看不设限：离开田块 / 被【压制】都不关闭窗口；顶部显示取走条件与当前不满足原因
 //   · 开窗不暂停实时；换日 / 存档 / 进入剧情或事件一律关闭全部窗口
 //   · 关闭储存窗不会联动关闭信息区（用户明确要求）
 
@@ -29,6 +29,8 @@ import {
   takeModeOf,
   stackLimitOf,
   storageMetaOf,
+  takeRuleTextOf,
+  takeBlockReasonOf,
 } from '../systems/StorageSystem.js';
 import { getItemValue } from '../systems/ValueSystem.js';
 
@@ -134,6 +136,7 @@ class StorageBoxWindow {
   mount(seed) {
     const offset = ((seed - 1) % 5) * 26;
     this.root = createEl('div', {
+      class: 'storage-window',
       style: {
         position: 'fixed',
         left: `${150 + offset}px`,
@@ -205,6 +208,20 @@ class StorageBoxWindow {
       window.addEventListener('mouseup', onUp);
     });
 
+    // 取走条件条：让玩家一眼看懂“进入时 / 随时采摘 / 满仓 / 特性失效”
+    this.ruleEl = createEl('div', {
+      style: {
+        padding: '4px 12px 6px',
+        fontSize: '12px',
+        lineHeight: '1.45',
+        color: '#6a563a',
+        background: '#f7efdc',
+        borderBottom: '1px solid #d8c8a8',
+        whiteSpace: 'pre-line',
+      },
+      parent: this.root,
+    });
+
     // 内容区：左侧 30 格（固定 10×3）+ 右侧一键取走
     const body = createEl('div', {
       style: { display: 'flex', alignItems: 'stretch', gap: '10px', padding: '12px' },
@@ -264,6 +281,18 @@ class StorageBoxWindow {
     const gs = this.gs;
     const ref = this.ref;
     const entries = getEntries(gs, ref);
+    const blockReason = takeBlockReasonOf(gs, ref);
+    if (this.ruleEl) {
+      this.ruleEl.textContent = blockReason
+        ? `取走条件：${takeRuleTextOf(gs, ref)}\n当前：${blockReason}`
+        : `取走条件：${takeRuleTextOf(gs, ref)}`;
+    }
+    if (this.takeAllBtn) {
+      this.takeAllBtn.disabled = !!blockReason;
+      this.takeAllBtn.style.opacity = blockReason ? '0.5' : '1';
+      this.takeAllBtn.style.cursor = blockReason ? 'not-allowed' : 'pointer';
+      this.takeAllBtn.title = blockReason || '按规则取走所有可取条目';
+    }
 
     while (this.grid.firstChild) this.grid.removeChild(this.grid.firstChild);
 

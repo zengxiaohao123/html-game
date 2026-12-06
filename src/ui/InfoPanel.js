@@ -35,7 +35,7 @@ import { ITEMS, GLOSSARY } from '../data/items.js';
 import { getTerrain, normalizeTerrain } from '../data/terrains.js';
 import { playerRef, refsEqual, refXY, getTile, isEffectiveOuterRef } from '../core/TileAccess.js';
 import { createEl, qs, iconEl } from './dom.js';
-import { renderTraitBadges, renderContentRows } from './TraitBadges.js';
+import { renderTraitBadges, renderContentRows, rowsFromDescription } from './TraitBadges.js';
 import { fieldContentRows } from '../data/fieldTraits.js';
 import { renderTermText } from './TermText.js';
 import { isSuppressed } from '../systems/SuppressSystem.js';
@@ -535,7 +535,12 @@ export class InfoPanel {
           extraTraits.push({ text: `💜 紫罗兰香气：${text}`, rarity: ITEMS.facility_lavender?.rarity || 3 });
         }
       }
-      renderContentRows(this.bodyWrap, fieldContentRows(gs, contentId, { suppressed, extraTraits, ref }));
+      renderContentRows(this.bodyWrap, fieldContentRows(gs, contentId, { suppressed, extraTraits, ref }), { maxHeight: '300px' });
+      return;
+    }
+    // 家、帐篷等旧“地块内容”也走同一套特性行 UI（去掉旧的前缀/段落样式差异）
+    if (ITEMS[contentId]?.tier1 === '地块内容') {
+      renderContentRows(this.bodyWrap, rowsFromDescription(descriptions.join('\n')), { maxHeight: '300px' });
       return;
     }
     for (const desc of descriptions) {
@@ -590,8 +595,12 @@ export class InfoPanel {
     if (contentId) this._renderContentHead(contentId, gs, ref);
     else if (ref !== undefined && ref !== null && !isSuppressed(gs, ref)) {
       const lines = violetTempTraitsFor(gs, ref);
-      for (const text of lines) {
-        renderTermText(this.bodyWrap, `💜 紫罗兰香气（临时特性）：${text}`, { tag: 'div', class: 'facility-desc-row' });
+      if (lines.length) {
+        renderContentRows(this.bodyWrap, lines.map((text) => ({
+          text: `💜 紫罗兰香气（临时特性）：${text}`,
+          kind: 'trait',
+          rarity: ITEMS.facility_lavender?.rarity || 3,
+        })), { maxHeight: '300px' });
       }
     }
     if (opts.afterHead) opts.afterHead();
@@ -1851,6 +1860,12 @@ export class InfoPanel {
       }
     });
 
+    // 地块内容变化（含储存取走、紫罗兰放置/拆除）→ 当前查看格立即刷新，不关闭信息区
+    EventBus.on(GE.TILE_CONTENT_CHANGED, (payload = {}) => {
+      if (payload.tileIdx !== undefined && payload.tileIdx !== null
+        && payload.tileIdx === this.currentTileIdx) this._renderBody();
+    });
+
     // 角色移动（徒步 / 载具 / 传送）：信息区若正打开，立即实时重绘一次。
     // 只刷新「原本选中的那一格」，不把选中格切到角色当前所在格。
     EventBus.on(GE.MOVE, () => {
@@ -1867,7 +1882,7 @@ export class InfoPanel {
     // 当前面板展示的玩家数值 / 状态 / 词条同理：数据一变就重绘（不要求玩家再操作一次）
     const refreshVisibleBody = () => {
       if (this.creatureDetailId) return; // 生物详情已由 refreshCreatureDetail 处理
-      if (this.currentTileIdx !== null || this.mode === 'bless') this._renderBody();
+      if (this.currentTileIdx !== null || this.currentFenceIdx !== null || this.mode === 'bless') this._renderBody();
     };
     // 跨日：buff 剩余天数、回合 / 天数行、日期等都要立即反映
     EventBus.on(GE.DAY_START, () => { refreshCreatureDetail(); refreshVisibleBody(); });
@@ -1960,6 +1975,8 @@ export class InfoPanel {
       if (t.closest('.fence-tile')) return;
       if (t.closest('.spirit-area')) return;
       if (t.closest('.sprite-container')) return;
+      // 储存箱是信息区的联动操作窗口：取走/一键取走不关闭信息区
+      if (t.closest('.storage-window')) return;
 
       // 其他区域 → 滑出
       this._hideSelf(true);
