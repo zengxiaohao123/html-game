@@ -1,19 +1,18 @@
 // src/systems/TulipSystem.js
 // 郁金香价值体系（魔导书 batch：泡沫 / 郁金香，简单！/ 经济上行）
 //
-// 口径（2026-12-05 第二批返工）：
+// 口径（2026-12-06 用户确认）：
 //   · 初始价值：物品库 note「郁金香初始价格为 3」→ 3；经济上行再 +6 → 9；
-//   · 泡沫只改波动数值：仍为【每一日开始时】，区间 -11~+18（允许负价值真实结算）；
-//   · 简单！不再改波动节点，只提供叠放：日初波动始终是唯一波动节点；
-//   · 波动：未持泡沫【每一日开始时】-4~+10；持泡沫【每一日开始时】-11~+18；
-//   · 叠放（简单！）：价值 += 初始价值（3 / 经济上行 9），每次叠放都加，无上限；
-//     波动结果 ×(1 + 叠放层数)，同格共用一次随机，不出现层间不同数值；
-//   · 【受祝福时】立即使价值波动 2 次，两次各自独立掷点，每次结果再乘叠放倍率；
+//   · 泡沫只改波动数值：-11~+18（允许负价值真实结算）；
+//   · 简单！改波动节点为【每回合开始时】-4~+9；与泡沫同持时仍为每回合、区间取泡沫的 -11~+18；
+//   · 一个郁金香田块可储存多株（至多 99）：cs.tulipValues 数组，每株独立初始价值；
+//     波动时同一田块只掷一次结果，所有郁金香加同一个增量（价值差保持不变）；
+//   · 叠放（简单！）：储存数量 +1，新郁金香写入自己的初始价值（3 / 经济上行 9），不加到旧株上；
+//   · 【受祝福时】立即使价值波动 2 次，两次各自独立掷点；
 //   · 结算：持《泡沫》时按真实价值结算（负价值扣金币）；
 //     不持《泡沫》时对外显示 / 采摘结算夹 0（不扣金币）；
-//   · 内部价值永远按真实数值累加（波动 / 叠放 / 经济上行都在真实值上加减），不会中途夹 0；
-//   · 价值 < -100（读显示值，严格小于）时强制拆除；拆除不结算金币、不产出。
-//     没有《泡沫》时显示值恒为 max(0, 内部值) ≥ 0 → 永远不会触发强制拆除。
+//   · 价值 < -100（读显示值，严格小于）的郁金香强制拆除；没有《泡沫》时显示值恒 ≥ 0，不会触发。
+//   · 永恒的紫色忠贞：对田块内每一株郁金香分别 +4。
 
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
@@ -26,6 +25,7 @@ import { isFenceRef, fenceIdxOf } from '../core/TileAccess.js';
 export const TULIP_ID = 'facility_tulip';
 export const TULIP_BASE_INITIAL = 3;
 export const TULIP_ECONOMY_BONUS = 6;
+export const TULIP_MAX_STORAGE = 99;
 export const TULIP_FORCE_REMOVE_THRESHOLD = -100;
 
 export const GRIMOIRE_BUBBLE = 'grimoire_bubble';
@@ -66,89 +66,135 @@ export function tulipInitialValue(gs) {
   return TULIP_BASE_INITIAL + (hasEconomyUp(gs) ? TULIP_ECONOMY_BONUS : 0);
 }
 
+/**
+ * 田块内每株郁金香的独立价值数组（规范存储：cs.tulipValues）。
+ * 旧存档只有单值 cs.tulipValue，首次读取时就地迁移为单元素数组。
+ */
+export function tulipValues(tile) {
+  if (!tile) return [];
+  const cs = tile.contentState || (tile.contentState = {});
+  if (!Array.isArray(cs.tulipValues)) {
+    const legacy = typeof cs.tulipValue === 'number' && Number.isFinite(cs.tulipValue) ? cs.tulipValue : null;
+    cs.tulipValues = legacy === null ? [] : [legacy];
+    delete cs.tulipValue;
+    delete cs.tulipStacks;
+  }
+  return cs.tulipValues;
+}
+
+export function tulipCount(tile) {
+  return tulipValues(tile).length;
+}
+
+/** 田块内全部郁金香的价值总和（展示 / 兼容旧接口） */
 export function tulipValue(tile) {
-  const v = tile?.contentState?.tulipValue;
-  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+  return tulipValues(tile).reduce((sum, v) => sum + (Number.isFinite(v) ? v : 0), 0);
 }
 
+/** 叠放层数（兼容旧接口）：田块内郁金香数量 - 1 */
 export function tulipStacks(tile) {
-  const v = tile?.contentState?.tulipStacks;
-  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+  return Math.max(0, tulipCount(tile) - 1);
 }
 
-/** 新放置的郁金香：写入初始价值 / 0 层叠放（由 onPlace hook 调用） */
+/** 新放置的郁金香：写入独立的初始价值 */
 export function initTulipTile(gs, tile) {
   if (!tile) return;
   const cs = tile.contentState || (tile.contentState = {});
-  cs.tulipValue = tulipInitialValue(gs);
-  cs.tulipStacks = 0;
+  cs.tulipValues = [tulipInitialValue(gs)];
+  delete cs.tulipValue;
+  delete cs.tulipStacks;
   cs.tulipInit = true;
+  syncPumpkin(gs);
 }
 
 /**
- * 叠放一个郁金香（简单！）：消耗 1 个设施物品由调用方负责，这里只改数值。
- * @returns {{ value: number, stacks: number }}
+ * 叠放一个郁金香（简单！）：消耗 1 个设施物品由调用方负责，这里只增加一株。
+ * 新郁金香拥有自己的初始价值；同一田块波动时共用一次随机结果。
+ * @returns {{ ok: boolean, count: number, value: number, values: number[] }}
  */
 export function stackTulip(gs, tile) {
   const cs = tile.contentState || (tile.contentState = {});
-  // 旧档田块可能没有 tulipInit：先按「当前价值即初始价值」认领，不额外补 +3
+  const values = tulipValues(tile);
+  if (values.length >= TULIP_MAX_STORAGE) {
+    return { ok: false, count: values.length, value: 0, values: values.slice() };
+  }
+  const v = tulipInitialValue(gs);
+  values.push(v);
   cs.tulipInit = true;
-  cs.tulipValue = tulipValue(tile) + tulipInitialValue(gs);
-  cs.tulipStacks = tulipStacks(tile) + 1;
-  return { value: cs.tulipValue, stacks: cs.tulipStacks };
+  syncPumpkin(gs);
+  return { ok: true, count: values.length, value: v, values: values.slice() };
 }
 
 /**
- * 当前波动区间：[min, max]。
- * 泡沫只改数值，不改变【每一日开始时】这个节点；简单！只提供叠放。
- *   未持泡沫 → 日初 -4~+10
- *   持泡沫   → 日初 -11~+18
+ * 当前波动区间：[min, max]；返回 null 表示该时点不波动。
+ * 泡沫只改数值，简单！只改节点：
+ *   未持书 → 日初 -4~+10
+ *   只持简单！ → 回合 -4~+9
+ *   只持泡沫 → 日初 -11~+18
+ *   两书同持 → 回合 -11~+18
  */
-function fluctuationRange(gs) {
-  return hasBubble(gs) ? [-11, 18] : [-4, 10];
+function fluctuationRange(gs, mode) {
+  const simple = hasTulipSimple(gs);
+  if (mode === 'turn' && !simple) return null;
+  if (mode === 'daily' && simple) return null;
+  if (hasBubble(gs)) return [-11, 18];
+  if (simple) return [-4, 9];
+  return [-4, 10];
 }
 
 /**
  * 应用一次波动（bless 模式一次调用 = 2 次独立波动）。
- * mode: 'daily' | 'bless'
+ * mode: 'daily' | 'turn' | 'bless'
  * @param {number|object} [ref] 地块 ref（外圈 idx / fence ref），仅用于事件载荷
- * @returns {number} 波动后的价值
+ * @returns {number} 波动后的价值总和
  */
 export function applyTulipFluctuation(gs, tile, mode = 'daily', ref = null) {
   if (!tile) return 0;
-  const range = fluctuationRange(gs);
+  const range = fluctuationRange(gs, mode);
+  if (!range) return tulipValue(tile);
 
-  const cs = tile.contentState || (tile.contentState = {});
+  const values = tulipValues(tile);
+  if (!values.length) return 0;
   const times = mode === 'bless' ? 2 : 1;
-  const mult = 1 + tulipStacks(tile);
-  let v = tulipValue(tile);
   for (let i = 0; i < times; i++) {
-    // 每次波动独立掷点；同一格内的叠层共用这一次结果，只按倍率放大
-    v += Math.round(randInt(range[0], range[1]) * mult);
+    // 同一格只掷一次：田块内所有郁金香加同一个增量
+    const delta = randInt(range[0], range[1]);
+    for (let j = 0; j < values.length; j++) values[j] += delta;
   }
-  cs.tulipValue = v;
   EventBus.emit(GE.TILE_UPDATED, tulipPayload(gs, tile, ref));
   maybeForceRemoveTulip(gs, tile, ref);
-  return v;
+  return tulipValue(tile);
 }
 
 /**
- * 价值 < -100：强制拆除（不产出、不扣金币）。
- * 判定读【显示值】：没有《泡沫》时显示值恒为 max(0, 内部值) ≥ 0，永远不会触发；
- * 有《泡沫》时显示值即真实值，内部值 < -100 时正常触发。
+ * 价值 < -100：逐株强制拆除（不产出、不扣金币）；全部拆完才清空田块。
+ * 判定读【显示值】：没有《泡沫》时显示值恒为 max(0, 内部值) ≥ 0，永远不会触发。
  */
 export function maybeForceRemoveTulip(gs, tile, ref = null) {
   if (!tile || tile.contentId !== TULIP_ID) return false;
-  if (tulipDisplayValue(gs, tile, ref) >= TULIP_FORCE_REMOVE_THRESHOLD) return false;
-
-  tile.contentId = null;
-  tile.contentState = {};
+  const cs = tile.contentState || (tile.contentState = {});
+  const values = tulipValues(tile);
+  const keep = [];
+  let removed = 0;
+  for (const v of values) {
+    const display = bubbleActive(gs, ref) ? v : Math.max(0, v);
+    if (display < TULIP_FORCE_REMOVE_THRESHOLD) removed += 1;
+    else keep.push(v);
+  }
+  if (removed <= 0) return false;
+  cs.tulipValues = keep;
   syncPumpkin(gs);
-  const payload = tulipPayload(gs, tile, ref);
-  EventBus.emit(GE.TILE_CONTENT_CHANGED, payload);
-  EventBus.emit(GE.TILE_UPDATED, payload);
+  if (keep.length === 0) {
+    tile.contentId = null;
+    tile.contentState = {};
+    const payload = tulipPayload(gs, tile, ref);
+    EventBus.emit(GE.TILE_CONTENT_CHANGED, payload);
+    EventBus.emit(GE.TILE_UPDATED, payload);
+  } else {
+    EventBus.emit(GE.TILE_UPDATED, tulipPayload(gs, tile, ref));
+  }
   EventBus.emit(GE.TOAST_SHOW, {
-    text: `🌷 郁金香价值过低（< ${-TULIP_FORCE_REMOVE_THRESHOLD}），已被强制拆除`,
+    text: `🌷 ${removed} 株郁金香价值过低（< ${-TULIP_FORCE_REMOVE_THRESHOLD}），已被强制拆除`,
     duration: 2400,
   });
   return true;
@@ -160,21 +206,27 @@ export function settleTulipValue(gs, raw, ref = null) {
 }
 
 /**
- * 对外显示值：没有《泡沫》时显示 max(0, 内部真实值)；有《泡沫》时显示真实值（可为负）。
+ * 对外显示值：田块内所有郁金香的总价值；没有《泡沫》时每株夹 0 后求和。
  * 注意只影响显示，不修改内部值。
  */
 export function tulipDisplayValue(gs, tile, ref = null) {
-  const v = tulipValue(tile);
-  return bubbleActive(gs, ref) ? v : Math.max(0, v);
+  const allowNegative = bubbleActive(gs, ref);
+  return tulipValues(tile).reduce((sum, v) => sum + (allowNegative ? v : Math.max(0, v)), 0);
+}
+
+/** 单株郁金香的实际结算值（负值是否生效由《泡沫》决定） */
+export function tulipSettleValueOf(gs, raw, ref = null) {
+  const settled = settleTulipValue(gs, raw, ref);
+  return bubbleActive(gs, ref) ? settled : Math.max(0, settled);
 }
 
 /**
- * 实际结算值：按真实值结算，再按是否拥有《泡沫》决定负值是否生效。
+ * 储存箱里「下一株」的结算值（默认取数组末尾，与左键取走顺序一致）。
  * 没有《泡沫》→ max(0, settled)；有《泡沫》→ 真实 settled（可为负）。
  */
 export function tulipSettleValue(gs, tile, ref = null) {
-  const settled = settleTulipValue(gs, tulipValue(tile), ref);
-  return bubbleActive(gs, ref) ? settled : Math.max(0, settled);
+  const values = tulipValues(tile);
+  return values.length ? tulipSettleValueOf(gs, values[values.length - 1], ref) : 0;
 }
 
 function clearTulipTile(tile) {
@@ -183,15 +235,22 @@ function clearTulipTile(tile) {
 }
 
 /**
- * 采摘郁金香：结算价值 → 正价值写入花朵物品的 value；
+ * 采摘/取走一株郁金香：结算该株价值 → 正价值写入花朵物品的 value；
  * 负价值仅在拥有《泡沫》时扣金币（金币可为负），否则按 0 结算、不扣金币。
- * @param {{silent?: boolean}} [opts] silent：不弹采摘 toast（拆除前自动采摘用）
- * @returns {{ settled: number, rawSettled: number, debt: number, itemValue: number }}
+ * 田块内还有其它郁金香时保留田块内容，只减少一株；最后一株取走才清空田块。
+ * @param {{silent?: boolean}} [opts] silent：不弹采摘 toast（批量取走时由调用方汇总）
+ * @returns {{ settled: number, rawSettled: number, debt: number, itemValue: number, remain: number }}
  */
 export function pickTulip(gs, tile, opts = {}) {
   const { silent = false, ref = null } = opts;
-  if (!tile || tile.contentId !== TULIP_ID) return { settled: 0, rawSettled: 0, debt: 0, itemValue: 0 };
-  const rawSettled = settleTulipValue(gs, tulipValue(tile), ref);
+  if (!tile || tile.contentId !== TULIP_ID) {
+    return { settled: 0, rawSettled: 0, debt: 0, itemValue: 0, remain: 0 };
+  }
+  const values = tulipValues(tile);
+  if (!values.length) return { settled: 0, rawSettled: 0, debt: 0, itemValue: 0, remain: 0 };
+
+  const raw = values.pop();
+  const rawSettled = settleTulipValue(gs, raw, ref);
   const settled = bubbleActive(gs, ref) ? rawSettled : Math.max(0, rawSettled);
   let itemValue = 0;
   let debt = 0;
@@ -203,12 +262,15 @@ export function pickTulip(gs, tile, opts = {}) {
   }
 
   InventorySystem.addItem(gs, 'item_tulip', 1, { value: itemValue });
-  clearTulipTile(tile);
+  const remain = values.length;
+  if (remain === 0) {
+    clearTulipTile(tile);
+    EventBus.emit(GE.TILE_CONTENT_CHANGED, tulipPayload(gs, tile, ref));
+  }
   syncPumpkin(gs);
-  EventBus.emit(GE.TILE_CONTENT_CHANGED, { tileIdx: tile.idx });
-  EventBus.emit(GE.TILE_UPDATED, { tileIdx: tile.idx });
+  EventBus.emit(GE.TILE_UPDATED, tulipPayload(gs, tile, ref));
   EventBus.emit(GE.INVENTORY_CHANGE);
-  if (silent) return { settled, rawSettled, debt, itemValue };
+  if (silent) return { settled, rawSettled, debt, itemValue, remain };
   if (debt > 0) {
     EventBus.emit(GE.TOAST_SHOW, {
       text: `🌷 采摘负价值郁金香，扣除 ${debt} 金币（获得 0 价值郁金香）`,
@@ -216,27 +278,45 @@ export function pickTulip(gs, tile, opts = {}) {
     });
   } else {
     EventBus.emit(GE.TOAST_SHOW, {
-      text: `🌷 采摘成功！获得价值 ${itemValue} 的郁金香`,
+      text: `🌷 采摘成功！获得价值 ${itemValue} 的郁金香${remain > 0 ? `（田块还剩 ${remain} 株）` : ''}`,
       duration: 2000,
     });
   }
-  return { settled, rawSettled, debt, itemValue };
+  return { settled, rawSettled, debt, itemValue, remain };
 }
 
-/** UI 用：当前内部价值 + 对外显示值 + 叠放层数 */
+/** 永恒的紫色忠贞等：对田块内每一株郁金香分别加值 */
+export function bumpTulipValues(tile, delta) {
+  const values = tulipValues(tile);
+  if (!values.length) return false;
+  for (let i = 0; i < values.length; i++) values[i] += delta;
+  return true;
+}
+
+/** UI 用：总价值 + 对外显示值 + 株数 + 每株独立价值 */
 export function tulipInfo(gs, tile, ref = null) {
-  return { value: tulipValue(tile), display: tulipDisplayValue(gs, tile, ref), stacks: tulipStacks(tile) };
+  const values = tulipValues(tile);
+  return {
+    value: tulipValue(tile),
+    display: tulipDisplayValue(gs, tile, ref),
+    count: values.length,
+    stacks: Math.max(0, values.length - 1),
+    values: values.slice(),
+  };
 }
 
 export const TulipSystem = {
   TULIP_ID,
   TULIP_BASE_INITIAL,
   TULIP_ECONOMY_BONUS,
+  TULIP_MAX_STORAGE,
   TULIP_FORCE_REMOVE_THRESHOLD,
   hasTulipSimple,
   hasBubble,
   hasEconomyUp,
   tulipInitialValue,
+  tulipValues,
+  tulipCount,
   tulipValue,
   tulipStacks,
   initTulipTile,
@@ -245,8 +325,10 @@ export const TulipSystem = {
   maybeForceRemoveTulip,
   settleTulipValue,
   tulipDisplayValue,
+  tulipSettleValueOf,
   tulipSettleValue,
   pickTulip,
+  bumpTulipValues,
   tulipInfo,
 };
 

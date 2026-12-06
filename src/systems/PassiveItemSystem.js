@@ -215,7 +215,7 @@ export function onItemGained(gs, itemId) {
         toast('📖 泡沫：郁金香日波动 -11~+18（价值可为负）');
         break;
       case 'grimoire_tulip_simple':
-        toast('📖 郁金香，简单！：可叠放郁金香，波动效果叠加');
+        toast('📖 郁金香，简单！：改为每回合波动，可叠放郁金香（至多 99 株）');
         break;
       case 'grimoire_economy_up':
         toast('📖 经济上行：郁金香初始价值 +6');

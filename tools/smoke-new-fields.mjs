@@ -749,10 +749,10 @@ head('14. 【压制】禁用日初波动等一切地块特性（不做例外）'
   reset();
   // 郁金香：被压制当日不波动
   put(ANCHOR, 'facility_tulip');
-  at(ANCHOR).contentState.tulipValue = 50;
+  at(ANCHOR).contentState.tulipValues = [50];
   at(ANCHOR).contentState.suppressUntilDay = gs.day;
   dayStart();
-  check(at(ANCHOR).contentState.tulipValue === 50, '被压制的郁金香日初不波动', at(ANCHOR).contentState.tulipValue);
+  check(at(ANCHOR).contentState.tulipValues[0] === 50, '被压制的郁金香日初不波动', at(ANCHOR).contentState.tulipValues);
 
   // 解除压制后恢复波动
   at(ANCHOR).contentState.suppressUntilDay = null;
@@ -760,7 +760,7 @@ head('14. 【压制】禁用日初波动等一切地块特性（不做例外）'
   Math.random = () => 0.999;
   dayStart();
   Math.random = origRandom;
-  check(at(ANCHOR).contentState.tulipValue !== 50, '解除压制后郁金香日初恢复波动', at(ANCHOR).contentState.tulipValue);
+  check(at(ANCHOR).contentState.tulipValues[0] !== 50, '解除压制后郁金香日初恢复波动', at(ANCHOR).contentState.tulipValues);
 
   // 幽怜草：被压制当日不枯萎
   put(ANCHOR, 'facility_ghost_grass');
@@ -884,12 +884,12 @@ head('15. 随机池补向日葵 / 野生种子放置即抽池 / 艾草新特性'
   const isolatedGold = fieldContentRows(gs, 'facility_wheat', { ref: 999 }).find((r) => r.text.includes('【经过时】'));
   check(!isolatedGold, '不在 ≥3 相连簇内的田块：不发放黄金浪特性', isolatedGold);
 
-  // 郁金香两本魔导书：泡沫改日初区间数值；简单！只提供叠放，不再改节点
+  // 郁金香两本魔导书：泡沫改区间数值；简单！改节点为每回合并提供叠放
   InventorySystem.addItem(gs, 'grimoire_bubble', 1);
   InventorySystem.addItem(gs, 'grimoire_tulip_simple', 1);
   const tulipRows = fieldContentRows(gs, 'facility_tulip').filter((r) => r.text.includes('价值随机'));
-  check(tulipRows.length === 1 && tulipRows[0].text === '【每一日开始时】价值随机 -11~+18',
-    '郁金香两书同持：日初一条 -11~+18，不再改成每回合', tulipRows);
+  check(tulipRows.length === 1 && tulipRows[0].text === '【每回合开始时】价值随机 -11~+18',
+    '郁金香两书同持：合并为一条【每回合开始时】-11~+18', tulipRows);
   check(tulipRows[0]?.rarity === 3, '泡沫特性底色 R3', tulipRows[0]);
   const blessRow = fieldContentRows(gs, 'facility_tulip').find((r) => r.text.includes('【受祝福时】'));
   check(blessRow?.text.includes('【受祝福时】立即使价值波动 2 次') && !blessRow?.text.includes('触发 2 次'),
@@ -897,7 +897,7 @@ head('15. 随机池补向日葵 / 野生种子放置即抽池 / 艾草新特性'
   const bubblePassive = fieldContentRows(gs, 'facility_tulip').filter((r) => r.text.startsWith('价值可以为负'));
   check(bubblePassive.length === 1, '泡沫负价值 / 强制拆除合并为一条常态特性', bubblePassive);
   const simpleStack = fieldContentRows(gs, 'facility_tulip').filter((r) => r.text.includes('叠放新的郁金香'));
-  check(simpleStack.length === 1, '简单！只保留叠放特性', simpleStack);
+  check(simpleStack.length === 1 && simpleStack[0].text.includes('至多 99'), '简单！叠放特性含 99 株上限', simpleStack);
 }
 
 // ════════════════════════════════════════════════════════════

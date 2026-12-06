@@ -9,6 +9,7 @@ import { GE } from '../core/GameEvents.js';
 import { tileInVioletAura, violetPerfumeBooks } from './AllyBonusSystem.js';
 import { isSuppressed } from './SuppressSystem.js';
 import { recordDandelionValueGain } from '../data/fields/dandelion.js';
+import { bumpTulipValues } from './TulipSystem.js';
 
 const VALUE_FIELDS = new Set(['facility_tulip', 'facility_dandelion', 'facility_ghost_grass']);
 
@@ -34,10 +35,9 @@ function bumpValue(gs, tile) {
     cs.ghostValue = (Number(cs.ghostValue) || 12) + 4;
     return true;
   }
-  if (tile.contentId === 'facility_tulip' && typeof cs.tulipValue === 'number') {
-    const stacks = Math.max(0, Number(cs.tulipStacks) || 0);
-    cs.tulipValue += 4 * (stacks + 1);
-    return true;
+  if (tile.contentId === 'facility_tulip') {
+    // 多株郁金香分别 +4（用户 2026-12-06 确认）
+    return bumpTulipValues(tile, 4);
   }
   return false;
 }

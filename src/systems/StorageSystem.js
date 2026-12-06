@@ -20,7 +20,7 @@ import { takeStoredToBag } from './ProduceSystem.js';
 import { syncPumpkin } from './PassiveItemSystem.js';
 import { syncBlueBreath } from './BlueBreathSystem.js';
 import { InventorySystem } from './InventorySystem.js';
-import { pickTulip, tulipSettleValue } from './TulipSystem.js';
+import { pickTulip, tulipSettleValue, tulipValues } from './TulipSystem.js';
 import {
   hasPotatoHardship,
   potatoCapacity,
@@ -105,6 +105,7 @@ export const STORAGE_META = {
   },
   facility_tulip: {
     title: '郁金香',
+    cap: 99,
     viewRule: 'anytime',
     takeRule: 'anytime',
     special: 'tulip',
@@ -196,9 +197,17 @@ export function getEntries(gs, ref) {
       : [];
   }
 
-  // 郁金香 / 蒲公英 / 幽怜草：单件实例价值，直接作为储存条目展示与取走
+  // 郁金香：多株独立价值，合计为条目数量；单价显示下一株的结算值
   if (tile.contentId === 'facility_tulip') {
-    return [{ itemId: 'item_tulip', qty: 1, value: tulipSettleValue(gs, tile, ref), special: 'tulip' }];
+    const values = tulipValues(tile);
+    if (!values.length) return [];
+    return [{
+      itemId: 'item_tulip',
+      qty: values.length,
+      value: tulipSettleValue(gs, tile, ref),
+      values: values.slice(),
+      special: 'tulip',
+    }];
   }
   if (tile.contentId === 'facility_dandelion') {
     const value = Math.max(0, Math.floor(Number(cs.dandelionValue) || 1));
@@ -372,12 +381,30 @@ export function takeEntry(gs, ref, entry, qty) {
   let n = Math.max(0, Math.floor(Number(qty) || 0));
   if (n <= 0) return 0;
 
-  // 郁金香：单件实例价值，走原有采摘结算（含负价值扣金币、清空田块）
+  // 郁金香：多株独立价值，逐株取走（左键 1 / 右键一半 / Ctrl 全部）
   if (entry.special === 'tulip') {
-    const r = pickTulip(gs, tile, { ref });
-    EventBus.emit(GE.INVENTORY_CHANGE);
-    notifyTile(gs, ref);
-    return r && r.settled !== undefined ? 1 : 0;
+    const takeN = Math.min(n, tulipValues(tile).length);
+    let picked = 0;
+    let itemSum = 0;
+    let debt = 0;
+    for (let i = 0; i < takeN; i++) {
+      const r = pickTulip(gs, tile, { ref, silent: true });
+      if (!r || r.settled === undefined || r.remain === undefined) break;
+      picked += 1;
+      itemSum += r.itemValue;
+      debt += r.debt;
+    }
+    if (picked > 0) {
+      EventBus.emit(GE.INVENTORY_CHANGE);
+      notifyTile(gs, ref);
+      EventBus.emit(GE.TOAST_SHOW, {
+        text: debt > 0
+          ? `🌷 取走 ${picked} 株郁金香，扣除 ${debt} 金币`
+          : `🌷 取走 ${picked} 株郁金香（价值合计 ${itemSum}）`,
+        duration: 2000,
+      });
+    }
+    return picked;
   }
   // 蒲公英 / 幽怜草：单件实例价值，取走即清空田块
   if (entry.special === 'clearTile') {

@@ -216,13 +216,18 @@ export const GRIMOIRES = {
     name: '郁金香，简单！',
     emoji: '📖',
     description: ITEMS.grimoire_tulip_simple.description,
-    triggerCondition: 'passive_tulip_stacking', // 常驻：允许在郁金香田块上叠放
-    effectType: 'tulip_stacking',
+    triggerCondition: 'onTurnStart',         // 【每回合开始时】价值波动 -4~+9
+    effectType: 'tulip_value_volatility',
     effectParams: {
       facilityId: 'facility_tulip',
-      allowStacking: true,                    // 可叠放新郁金香田块
-      stackValue: 'initial_value',            // 当前价值 += 初始价值（3 / 经济上行 9）
-      stackVolatilityMultiplierPerStack: 1,    // 此后波动效果 +1 倍 / 层
+      mode: 'turn',
+      deltaMin: -4,
+      deltaMax: 9,
+      allowStacking: true,                    // 可叠放新郁金香（储存上限 99）
+      stackValue: 'initial_value',            // 新郁金香拥有独立初始价值（3 / 经济上行 9）
+      multiInstance: true,                    // 同格多株，各自独立价值
+      maxStored: 99,
+      precedenceOver: ['grimoire_bubble'],    // 与泡沫同时拥有时节点以本魔导书为准
       unique: true,
     },
   },

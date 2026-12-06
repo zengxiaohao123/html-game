@@ -11,7 +11,7 @@ import { HookDispatcher } from '../core/HookDispatcher.js';
 import { devLog } from '../core/Logger.js';
 import * as Geometry from '../core/Geometry.js';
 import { hasGrimoire } from './PassiveItemSystem.js';
-import { getTile } from '../core/TileAccess.js';
+import { getTile, contentEntries } from '../core/TileAccess.js';
 import { isSuppressed } from './SuppressSystem.js';
 import { getRealtimeClock } from './RealtimeClock.js';
 import {
@@ -21,6 +21,7 @@ import {
 import {
   TulipSystem,
   initTulipTile,
+  applyTulipFluctuation,
 } from './TulipSystem.js';
 import {
   MineSystem,
@@ -54,9 +55,15 @@ function wireHooks() {
     }
   });
 
-  // 【每回合开始时】地雷倒计时（郁金香只在【每一日开始时】波动，不在此处重复结算）
+  // 【每回合开始时】地雷倒计时 / 郁金香「简单！」波动
   HookDispatcher.register('onTurnStart', ({ gs }) => {
     tickMines(gs);
+    if (!TulipSystem.hasTulipSimple(gs)) return;
+    for (const { ref, tile } of contentEntries(gs)) {
+      if (tile?.contentId !== TulipSystem.TULIP_ID) continue;
+      if (isSuppressed(gs, ref)) continue; // 【压制】禁用该地块所有特性
+      applyTulipFluctuation(gs, tile, 'turn', ref);
+    }
   });
 
   // 【放置时】郁金香写入初始价值（经济上行 +6 已包含在 tulipInitialValue 中）

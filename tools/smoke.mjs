@@ -131,7 +131,7 @@ console.log('\n═══ 6. 读档恢复：鸡舍储存 / 商店 visited / 地�
   check(shop2?.contentState?.shop?.visited === true && shop2?.contentState?.shop?.leftAtTurn === 5,
     '读档恢复商店 visited / leftAtTurn', shop2?.contentState?.shop);
   const tulip2 = m.map.outerTiles.find((t) => t.contentId === 'facility_tulip');
-  check(tulip2?.contentState?.tulipValue === 2, '读档恢复地块 contentState（郁金香倍率）');
+  check(JSON.stringify(tulip2?.contentState?.tulipValues) === '[2]', '读档恢复郁金香多株价值数组', tulip2?.contentState);
   check(m.flags?.creatureTruce === true, '读档恢复 flags（生物停战）');
   check(m.day === 9 && m.player.gold === 123, '读档恢复天数 / 金币');
   clearSlot(4);

@@ -2,7 +2,7 @@
 // 通用规则：拆除 / 替换「储存类 / 采摘类」田块时，先自动执行一次采摘结算，再拆除。
 //
 // 判定口径（与 A-12「储存作物数」统计保持一致，见 PassiveItemSystem）：
-//   · 采摘类：郁金香（tulipValue）、蒲公英（dandelionValue）、幽怜草（ghostValue/ghostStored）
+//   · 采摘类：郁金香（tulipValues 多株逐株取走）、蒲公英（dandelionValue）、幽怜草（ghostValue/ghostStored）
 //   · 储存类：土豆（potatoStored）、草莓（strawberryStored）、豌豆（peaStored）
 //   · 储存类设施：鸡舍（eggStored / eggStoredGolden，两物共享储存上限 10）
 //   · 非储存类田块：小麦 / 水稻 / 玉米 / 卷心菜 / 艾草 / 野生种子（产出直接进背包，田里没有可结算的存量）

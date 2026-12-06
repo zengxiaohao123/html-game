@@ -256,25 +256,32 @@ export function placeContent(gs, refOrIdx, contentId) {
   }
 
   // ── 郁金香叠放（魔导书《郁金香，简单！》）──
-  //   在既有郁金香田块上再放一个郁金香：消耗 1 个物品，当前价值 += 初始价值，
-  //   波动倍率 +1 倍；不触发替换清理（contentState 必须保留）。
+  //   在既有郁金香田块上再放一个郁金香：消耗 1 个物品，田块储存数量 +1（至多 99）；
+  //   新郁金香拥有独立初始价值；不触发替换清理（contentState 必须保留）。
   if (contentId === TulipSystem.TULIP_ID
     && oldContentId === TulipSystem.TULIP_ID
     && TulipSystem.hasTulipSimple(gs)) {
+    if (TulipSystem.tulipCount(tile) >= TulipSystem.TULIP_MAX_STORAGE) {
+      EventBus.emit(GE.TOAST_SHOW, {
+        text: `🌷 该田块已储存 ${TulipSystem.TULIP_MAX_STORAGE} 株郁金香，无法继续叠放`,
+        duration: 1800,
+      });
+      return { ok: false, reason: 'full' };
+    }
     const removed = InventorySystem.removeItem(gs, contentId, 1);
     if (removed < 1) {
       EventBus.emit(GE.TOAST_SHOW, { text: '🛠️ 库存不足（请稍后重试）', duration: 1800 });
       return { ok: false, reason: 'noItem' };
     }
-    const { stacks } = stackTulip(gs, tile);
+    const st = stackTulip(gs, tile);
     const shown = TulipSystem.tulipDisplayValue(gs, tile, ref);
     EventBus.emit(GE.TILE_UPDATED, { ...tilePayload(gs, ref) });
     EventBus.emit(GE.INVENTORY_CHANGE, { type: 'stack', ...tilePayload(gs, ref), contentId });
     EventBus.emit(GE.TOAST_SHOW, {
-      text: `🌷 叠放郁金香：当前价值 ${shown}（叠放 ${stacks} 层，波动 ×${stacks + 1}）`,
+      text: `🌷 叠放郁金香：田块现有 ${st.count} 株（总价值 ${shown}）`,
       duration: 2200,
     });
-    devLog.info('[Build] tulip stacked at tile', ref, '→ value', shown, 'stacks', stacks);
+    devLog.info('[Build] tulip stacked at tile', ref, '→ count', st.count, 'value', shown);
     return { ok: true, stacked: true };
   }
 

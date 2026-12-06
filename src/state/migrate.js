@@ -391,7 +391,7 @@ export function migrateGS(loadedGs) {
 
   // 魔导书 batch（土豆地雷 / 郁金香价值体系）：补全旧档缺失字段
   //   · 地雷实体：gs.mines / minesNextId（旧档没有；已存在的不改数值）
-  //   · 郁金香：tulipStacks（叠放层数，旧档按 0）与 tulipInit 标记（旧档保持当前价值，不追补初始值）
+  //   · 郁金香：单值 tulipValue → 多株 tulipValues 数组（旧档 1 株；不追溯补初始价值）
   if (!Array.isArray(loadedGs.mines)) loadedGs.mines = [];
   if (typeof loadedGs.minesNextId !== 'number' || !Number.isFinite(loadedGs.minesNextId)) {
     loadedGs.minesNextId = 1;
@@ -418,8 +418,12 @@ export function migrateGS(loadedGs) {
   for (const tile of loadedGs.map?.outerTiles || []) {
     if (tile?.contentId !== 'facility_tulip') continue;
     const cs = tile.contentState || (tile.contentState = {});
-    if (!Number.isFinite(cs.tulipValue)) cs.tulipValue = 0;
-    if (!Number.isFinite(cs.tulipStacks) || cs.tulipStacks < 0) cs.tulipStacks = 0;
+    if (!Array.isArray(cs.tulipValues)) {
+      cs.tulipValues = Number.isFinite(cs.tulipValue) ? [cs.tulipValue] : [];
+    }
+    cs.tulipValues = cs.tulipValues.filter((v) => Number.isFinite(v));
+    delete cs.tulipValue;
+    delete cs.tulipStacks;
     if (typeof cs.tulipInit !== 'boolean') cs.tulipInit = true; // 旧档不追溯补初始价值
   }
   for (const tile of loadedGs.map?.outerTiles || []) {

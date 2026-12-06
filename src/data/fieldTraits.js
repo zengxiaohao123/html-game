@@ -143,12 +143,21 @@ export const FIELD_TRAIT_PROVENANCE = {
 
   facility_tulip: {
     mods: [
-      // 泡沫只改波动数值，节点仍是【每一日开始时】。
+      // 泡沫与「简单！」修改同一条波动特性：数值 vs 节点。
+      // 两书同持时合并为一条（节点=每回合、区间=-11~+18），由下面「简单！」那条统一产出。
       {
         grimoire: 'grimoire_bubble',
         op: 'replace',
         match: '【每一日开始时】',
-        line: '【每一日开始时】价值随机 -11~+18',
+        line: (gs) => (ownsBook(gs, 'grimoire_tulip_simple') ? null : '【每一日开始时】价值随机 -11~+18'),
+      },
+      {
+        grimoire: 'grimoire_tulip_simple',
+        op: 'replace',
+        match: '【每一日开始时】',
+        line: (gs) => (ownsBook(gs, 'grimoire_bubble')
+          ? '【每回合开始时】价值随机 -11~+18'
+          : '【每回合开始时】价值随机 -4~+9'),
       },
       // 泡沫后两段合为一条常态特性；被【压制】时随该特性一起失效
       {
@@ -159,7 +168,7 @@ export const FIELD_TRAIT_PROVENANCE = {
       {
         grimoire: 'grimoire_tulip_simple',
         op: 'add',
-        line: '可在郁金香田块上叠放新的郁金香：当前价值 += 初始价值（3；有经济上行时为 9，每次叠放都加），此后波动结果 ×(1 + 叠放层数)',
+        line: '可在郁金香田块上叠放新的郁金香：当前田块储存的郁金香数量+1（至多 99）；同一田块的郁金香价值波动必定相同，新郁金香拥有独立初始价值',
       },
     ],
   },
