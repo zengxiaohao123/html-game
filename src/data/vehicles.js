@@ -7,7 +7,7 @@
 // 字段说明：
 //   movePattern  'directional' 直线 N 格（同方向）
 //                'line'        同一行或同一列任意格
-//                'range'       曼哈顿距离 ≤ maxRange 任意格
+//                'range'       距离 ≤ maxRange 任意格（默认曼哈顿；rangeMetric='chebyshev' 时按 3×3 方形范围，含斜对角）
 //                'any'         任意格
 //                'random'      随机一格（系统自选，不需要玩家指定目标）
 //   landFilter   落点必须是"田块 / 设施 / 资源 / 技能"等（tier2 可为数组），null 表示无限制
@@ -256,6 +256,7 @@ export const VEHICLES = {
     icon: null,
     description: ITEMS.item_walking_mushroom?.description || '装载后能够移动至周围8格，可使用3次',
     movePattern: 'range',
+    rangeMetric: 'chebyshev', // 周围 8 格 = 以所在格为中心的 3×3（含斜对角）
     maxRange: 1,
     canCrossIllegal: true,
     usageCount: 3,

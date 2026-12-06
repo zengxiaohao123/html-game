@@ -20,6 +20,7 @@ const { GameDirector } = await import('../src/systems/GameDirector.js');
 const { EventBus } = await import('../src/core/EventBus.js');
 const { GE } = await import('../src/core/GameEvents.js');
 const { MovementSystem } = await import('../src/systems/MovementSystem.js');
+const { VehicleSystem } = await import('../src/systems/VehicleSystem.js');
 const { HookDispatcher } = await import('../src/core/HookDispatcher.js');
 
 let pass = 0, fail = 0;
@@ -238,6 +239,21 @@ head('载具 WASD 1 格：模拟路径不结算中间格');
   MovementSystem.moveStep(gs, 'right');
   assert(seen.hooks.join('|') === 'pass:1|enter:1|moveEnd:1',
     '1 格载具移动：仅终点经过 + 进入 + 一次移动后钩子', seen.hooks);
+}
+
+// ── 8. 会走路的蘑菇：周围 8 格（3×3，含斜对角）──
+head('会走路的蘑菇：可移动到周围 8 格（含斜对角）');
+{
+  const gs = fresh();
+  gs.player.x = 1; // 上边中点 (1,0)
+  equip(gs, 'vehicle_walking_mushroom', 3);
+  const diag = VehicleSystem.canVehicleReach(gs, 3); // 右边中点 (2,1)，斜对角
+  assert(diag.ok, '斜对角相邻格在范围内', diag);
+  const far = VehicleSystem.canVehicleReach(gs, 6); // (0,2)，切比雪夫距离 2
+  assert(!far.ok && far.reason === 'outOfRange', '超出 3×3 的格子不可达', far);
+  const res = VehicleSystem.tryMove(gs, { targetRef: 3 });
+  assert(res.ok && gs.player.x === 3, '实际移动到斜对角格', [res, gs.player.x]);
+  assert(gs.vehicle.current?.usageLeft === 2, '使用次数 3 → 2', gs.vehicle.current?.usageLeft);
 }
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`);

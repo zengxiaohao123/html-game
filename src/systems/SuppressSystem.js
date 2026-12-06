@@ -1,10 +1,11 @@
 // src/systems/SuppressSystem.js
 // 【压制】：禁用该地块所有特性（依据 物品库 词条字典 / 设计文档 v0.6 §16.5）
 //
-// 施加来源：
-//   1. 黑胡桃田块【每一日开始时】压制范围地块（基础 8 格；《审判》改为 2 格曼哈顿、含空地块）
+// 施加来源（各按自己的触发节点结算，不互相“持续刷新”）：
+//   1. 黑胡桃田块【每一日开始时】一次性压制范围地块（基础 8 格；《审判》改为 2 格曼哈顿、含空地块）。
+//      压制持续到当天结束；施加之后即使黑胡桃被拆除，已施加的压制仍然存在，次日自然过期。
 //   2. 酢浆草田块【经过时】本日内压制自身（《再绽放》改为 5 回合）
-//   3. 《独裁》：相连黑胡桃互相持续压制（99 回合不断刷新）
+//   3. 《独裁》：相连黑胡桃互相持续压制（99 回合不断刷新；这是独裁自己的持续型效果）
 // 解除：
 //   黑胡桃【受祝福时】立刻清除范围压制，并进入 4 天解除期
 
@@ -128,7 +129,9 @@ export function syncDictatorSuppression(gs) {
 }
 
 /**
- * 日初：黑胡桃重新施加压制（必须在其它田块 onDailyStart 之前调用）
+ * 【每一日开始时】黑胡桃一次性施加当日压制（必须在其它田块 onDailyStart 之前调用）。
+ * 压制截止日固定为当天，之后不再由黑胡桃刷新；因此黑胡桃被拆除也不会提前解除，
+ * 次日按 suppressUntilDay 自然过期。内容变化不触发本函数（各效果只按自己的节点结算）。
  * 《审判》：2 格曼哈顿距离，对所有地块生效（黑胡桃除外）；基础：周围 8 格田块。
  */
 export function applyBlackberrySuppression(gs, opts = {}) {
@@ -166,28 +169,6 @@ export function applyBlackberrySuppression(gs, opts = {}) {
   }
   if (applied > 0) EventBus.emit(GE.TILE_UPDATED);
   return applied;
-}
-
-/**
- * 地块内容变化后重算「黑胡桃来源」的压制：
- *   1) 清掉所有 suppressSource === 'blackberry' 的压制（来源可能已被拆除）；
- *   2) 按当前场上黑胡桃重新施加（审判仍会覆盖新放置的田块）。
- * 这样「相连蓝星果」等田块不会残留已消失来源的旧压制。
- */
-export function revalidateBlackberrySuppression(gs) {
-  if (!gs) return 0;
-  let changed = 0;
-  for (const { tile } of contentEntries(gs)) {
-    const cs = tile?.contentState;
-    if (!cs || cs.suppressSource !== 'blackberry') continue;
-    if (typeof cs.suppressUntilDay === 'number') cs.suppressUntilDay = null;
-    if (typeof cs.suppressTurns === 'number') cs.suppressTurns = 0;
-    cs.suppressSource = null;
-    changed += 1;
-  }
-  const applied = applyBlackberrySuppression(gs);
-  if (changed > 0 || applied > 0) EventBus.emit(GE.TILE_UPDATED);
-  return changed;
 }
 
 /**
@@ -244,7 +225,6 @@ export const SuppressSystem = {
   tickSuppressionTurns,
   syncDictatorSuppression,
   applyBlackberrySuppression,
-  revalidateBlackberrySuppression,
   releaseBlackberry,
   clearAllSorrelSuppression,
 };

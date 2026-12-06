@@ -97,7 +97,7 @@ import * as InventorySystem from '../src/systems/InventorySystem.js';
 import { initPassiveItems, syncPumpkin } from '../src/systems/PassiveItemSystem.js';
 import { FieldAuraSystem } from '../src/systems/FieldAuraSystem.js';
 import { expandMapInPlace, EXPAND_AXIS } from '../src/systems/MapExpandSystem.js';
-import { isSuppressed, releaseBlackberry } from '../src/systems/SuppressSystem.js';
+import { isSuppressed, releaseBlackberry, suppressTile } from '../src/systems/SuppressSystem.js';
 import { enterShop } from '../src/systems/ShopSystem.js';
 import {
   blueRadiusFor, isInBlueBreath, isTileCenterInBlueBreath, syncBlueBreath, syncCreatureBlueAura,
@@ -301,6 +301,45 @@ head('4c. 豌豆：跨日 turn 归零后不再误判「冷却未到」');
   HookDispatcher.fire('onUseSkill', { gs });
   const n2 = storedPeaTotal(at(ANCHOR));
   check(n2 > n1, '跨日后首次技能仍能正常产出（旧回合记录作废）', { n1, n2 });
+}
+
+// ════════════════════════════════════════════════════════════
+head('4d. 黑胡桃：日初一次性压制；来源拆除后当日仍有效，次日自然过期');
+{
+  reset();
+  gs.day = 12;
+  put(ANCHOR, 'facility_blackberry');
+  const nb = neighborRefs8(gs, ANCHOR)[0];
+  put(nb, 'facility_rice');
+  dayStart();
+  check(isSuppressed(gs, nb), '日初施加压制');
+  gs.buildMode = true;
+  const removed = clearContent(gs, ANCHOR);
+  gs.buildMode = false;
+  check(removed.ok && !at(ANCHOR).contentId, '黑胡桃已被拆除', removed);
+  check(isSuppressed(gs, nb), '来源拆除后，本日压制仍然存在（一次性效果不回收）');
+  gs.day += 1;
+  gs.inventory.items = [];
+  dayStart();
+  check(!isSuppressed(gs, nb) && count('item_rice_straw') === 1,
+    '次日压制自然过期，水稻恢复产出', { suppressed: isSuppressed(gs, nb), rice: count('item_rice_straw') });
+}
+
+// ════════════════════════════════════════════════════════════
+head('4e. 快乐的南瓜：只拦新增 debuff，放置南瓜不清除周围已有 debuff');
+{
+  reset();
+  gs.day = 15;
+  InventorySystem.addItem(gs, 'grimoire_happy_pumpkin', 1);
+  const nb = neighborRefs8(gs, ANCHOR)[0];
+  put(nb, 'facility_wheat');
+  at(nb).contentState.suppressUntilDay = gs.day; // 放置南瓜之前就已存在的压制
+  InventorySystem.addItem(gs, 'facility_pumpkin', 1);
+  const r = placeContent(gs, ANCHOR, 'facility_pumpkin');
+  check(r?.ok !== false && at(ANCHOR).contentId === 'facility_pumpkin', '南瓜田块放置成功', r);
+  check(isSuppressed(gs, nb), '放置南瓜不会清除周围地块已有的 debuff');
+  const applied = suppressTile(at(nb), gs.day, gs, nb, { source: 'blackberry' });
+  check(applied === false, '新增 debuff 被【快乐的南瓜】拦截', applied);
 }
 
 // ════════════════════════════════════════════════════════════

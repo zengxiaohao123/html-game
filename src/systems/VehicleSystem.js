@@ -5,6 +5,7 @@
 //   vehicle_wheel (directional) —— 指定方向最多 2 格，穿越非法但不能停留
 //   vehicle_broom (line)         —— 同行列任意格（必须同行或同列），不能穿越非法
 //   vehicle_chance (any)         —— 任意格（心想事成天赋专用，每天限 1 次，用后自动卸下）
+//   vehicle_walking_mushroom (range, chebyshev=1) —— 以所在格为中心的 3×3 周围 8 格
 //
 // 载具不占背包，单独在载具页面（T 键）管理。
 // 载具是独立实体：同名载具不是同一个东西，每件都有自己的 instanceId / 剩余次数，
@@ -304,6 +305,22 @@ function sameRowOrCol(gs, aRef, bRef) {
   return a.x === b.x || a.y === b.y;
 }
 
+/**
+ * 'range' 型载具的距离判定。
+ * 默认曼哈顿距离（马匹 / 重弹簧 / 拓荒者）；rangeMetric='chebyshev' 时为方形范围
+ * （会走路的蘑菇：maxRange=1 → 以所在格为中心的 3×3，含斜对角，共 8 格）。
+ */
+function withinVehicleRange(gs, aRef, bRef, def) {
+  const maxRange = def.maxRange || 2;
+  if (def.rangeMetric === 'chebyshev') {
+    const a = refXY(gs, aRef);
+    const b = refXY(gs, bRef);
+    if (!a || !b) return false;
+    return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) <= maxRange;
+  }
+  return gridManhattan(gs, aRef, bRef) <= maxRange;
+}
+
 /** 把 UI/旧调用传入的 targetIdx / targetRef 统一成 ref（非法返回 null） */
 function normalizeTarget(gs, opts) {
   if (opts?.targetRef !== undefined && opts?.targetRef !== null) return opts.targetRef;
@@ -390,7 +407,7 @@ export function tryMove(gs, opts = {}) {
   } else if (def.movePattern === 'range') {
     if (wantedRef === null) return { ok: false, reason: 'needTarget' };
     if (refsEqual(wantedRef, fromRef)) return { ok: false, reason: 'sameTile' };
-    if (gridManhattan(gs, fromRef, wantedRef) > (def.maxRange || 2)) {
+    if (!withinVehicleRange(gs, fromRef, wantedRef, def)) {
       return { ok: false, reason: 'outOfRange' };
     }
     targetRef = wantedRef;
@@ -557,7 +574,7 @@ export function canVehicleReach(gs, targetRef) {
   }
 
   if (def.movePattern === 'range') {
-    if (gridManhattan(gs, fromRef, targetRef) > (def.maxRange || 2)) {
+    if (!withinVehicleRange(gs, fromRef, targetRef, def)) {
       return { ok: false, reason: 'outOfRange' };
     }
     if (!landOk(gs, targetRef, def)) return { ok: false, reason: 'landFilter' };

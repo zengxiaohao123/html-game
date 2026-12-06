@@ -14,7 +14,7 @@ import { registerPumpkinFoolPlace } from './PumpkinFoolPlace.js';
 import { registerCornGrimoires } from './CornGrimoires.js';
 import { syncGrimoireAuras, recordVioletResidual } from './GrimoireAuraSystem.js';
 import { tileInVioletAura } from './AllyBonusSystem.js';
-import { tickSuppressionTurns, syncDictatorSuppression, revalidateBlackberrySuppression } from './SuppressSystem.js';
+import { tickSuppressionTurns, syncDictatorSuppression } from './SuppressSystem.js';
 import { stepProjectiles } from './ProjectileSystem.js';
 import { getTile } from '../core/TileAccess.js';
 import { registerAlcoholGrimoires, tickAlcoholAddiction } from './AlcoholGrimoires.js';
@@ -106,7 +106,9 @@ export function initGrimoireBatch(getGS) {
       }
     });
 
-    // 地块内容变化：紫罗兰残香 + 立即重算黑胡桃/独裁压制
+    // 地块内容变化：紫罗兰残香 + 立即重算独裁压制。
+    // 黑胡桃的压制只在【每一日开始时】施加一次：拆除黑胡桃或内容变化都不回算，
+    // 已施加的压制持续到当天结束（不能把一次性效果做成持续施加）。
     EventBus.on(GE.TILE_CONTENT_CHANGED, (p = {}) => {
       const gs = p.gs || getGS?.();
       if (!gs) return;
@@ -115,9 +117,8 @@ export function initGrimoireBatch(getGS) {
         const ref = refFromPayload(p);
         if (ref !== null) recordVioletResidual(gs, ref);
       }
-      // 独裁一旦满足条件立刻压制/解除；黑胡桃来源消失后不残留旧压制
+      // 独裁一旦满足条件立刻压制/解除；黑胡桃的当日压制不回算
       syncDictatorSuppression(gs);
-      revalidateBlackberrySuppression(gs);
       syncGrimoireAuras(gs);
       if (violetChanged) refreshVioletAuraTiles(gs);
     });
@@ -131,7 +132,6 @@ export function initGrimoireBatch(getGS) {
       }
       if (p.type === 'remove' && String(p.itemId || '').startsWith('grimoire_')) {
         syncDictatorSuppression(gs);
-        revalidateBlackberrySuppression(gs);
       }
       if (p.type === 'clear' || p.type === 'remove') syncGrimoireAuras(gs);
       if (String(p.itemId || '').startsWith('grimoire_violet')) refreshVioletAuraTiles(gs);
