@@ -87,11 +87,10 @@ export function applyAttachment(gs, target, element, amount, opts = {}) {
   const max = P('bar.max') ?? 100;
 
   // ── 爆发期间：禁止类型转化（burst.noConvertDuring），元素量可增减 ──
+  // 反应判定已移到伤害结算前 previewReaction（每段独立、立即生效），此处只做附着增减
   if (bar.burst) {
-    // 潮涌/冰冻爆发期间：水/冰附着只增加对应分量，不改类型
     adjustAmount(bar, element, amount, /* duringBurst = */ true);
     devLog.info('[ElementBar] 爆发期附着', element, amount, '→', target.kind || 'player');
-    checkReactionOnBurst(gs, target, bar, element, amount);
     return bar;
   }
 
@@ -271,18 +270,41 @@ function burstName(kind) {
   return { fire: '灼燃爆发', water: '潮涌爆发', grass: '自然爆发', ice: '冰冻爆发' }[kind] || kind;
 }
 
-/** 爆发期受对应反应元素 → 反应（蒸发/融化/碎冰） */
-function checkReactionOnBurst(gs, target, bar, element, amount) {
+/**
+ * 【伤害前预判反应】（2026-12-30 裁定：每段独立判定、立即生效）
+ * 在本段伤害结算前调用：若目标处于爆发期且本段伤害元素克制该爆发类型，
+ * 则立即扣元素量 -100、清零退出爆发，返回 true（本段伤害 +50%）。
+ * 下一段基于已更新的"无元素"状态判定。
+ * @returns {boolean} 本段是否触发反应
+ */
+export function previewReaction(target, element) {
+  const bar = target?.elementBar;
+  if (!bar?.burst) return false;
+  if (!element || element === 'true') return false;
   const kind = bar.burst.kind;
-  const bonus = P('reaction.finalDmgBonus') ?? '50%';
-  const cost = P('reaction.elementCost') ?? 100;
-  // 简化：爆发期受克制元素 → 本次反应（占位：直接扣元素量 + 标记，最终伤害 +50% 由调用方读）
+  // 碎冰含物理命中；蒸发/融化只吃元素附着
   const counter = { fire: ['water', 'ice'], water: ['fire'], ice: ['fire', 'thunder', 'physical'], grass: [] };
-  if ((counter[kind] || []).includes(element)) {
-    bar.amount = clamp0100(bar.amount - cost);
-    bar.reactedThisHit = true; // 供调用方在伤害结算时 +50%
-    devLog.info('[ElementBar] 反应', kind, element, '→ 元素量 -100', bar.amount);
+  if (!(counter[kind] || []).includes(element)) return false;
+
+  const cost = P('reaction.elementCost') ?? 100;
+  bar.amount = clamp0100(bar.amount - cost);
+  // 立即清零 → 退出爆发（下一段基于无元素状态）
+  if (bar.amount <= 0) {
+    bar.kind = null;
+    bar.water = 0; bar.ice = 0;
+    endBurstImmediate(bar);
   }
+  devLog.info('[ElementBar] 反应(预判)', kind, element, '→ 元素量 -100', bar.amount);
+  return true;
+}
+
+/** 立即结束爆发（不清零 kind 由调用方决定） */
+function endBurstImmediate(bar) {
+  bar.burst = null;
+  bar.wreath = 0;
+  bar.wreathFlags = { ignite: false, douse: false, empower: false };
+  bar.solidify = 0;
+  bar.noChangeTurns = 0;
 }
 
 /** 风附着 → 扩散（swirl.range=半径 1 米 / swirl.damage=角色10%攻击力 / swirl.attach=25） */
@@ -436,6 +458,7 @@ export function isFrozen(unit) {
 export const ElementBarSystem = {
   ensureElementBar,
   applyAttachment,
+  previewReaction,
   tickElementBars,
   erosionResistMods,
   isFrozen,

@@ -234,6 +234,11 @@ export function calculateDamage(opts) {
   }
 
   // ── 4.5 统一乘区：元素加成 / 抗性 / 护盾 / 伤害加成 / 最终伤害加成 / 易伤 / 减伤 ──
+  // 元素条·反应预判（2026-12-30 裁定：每段独立判定、立即生效）：
+  // 在伤害结算前，基于当前爆发状态判定本段是否触发反应；触发则立即扣量清零，本段 +50%。
+  const reactionTriggered = !realDamage && defender
+    ? ElementBarSystem.previewReaction(defender, dmgElement) : false;
+
   const defenderBuffs = buffListFor(gs, defender);
   // 元素条·侵蚀减抗（潮涌爆发期间）：作为 add 注入抗性修正
   const erosionMods = ElementBarSystem.erosionResistMods(gs, defender);
@@ -261,12 +266,9 @@ export function calculateDamage(opts) {
     if (frozenBonus > 0) finalDamage = Math.floor(finalDamage * (1 + frozenBonus));
   }
 
-  // 元素条·反应（蒸发/融化/碎冰）：本次攻击最终伤害 +50%
-  const bar = defender?.elementBar;
-  if (!realDamage && bar?.reactedThisHit) {
-    const bonus = 0.5; // reaction.finalDmgBonus = 50%
-    finalDamage = Math.floor(finalDamage * (1 + bonus));
-    bar.reactedThisHit = false; // 一次性消费
+  // 元素条·反应 +50%（本段已在上面预判触发）
+  if (reactionTriggered) {
+    finalDamage = Math.floor(finalDamage * 1.5);
     devLog.info('[ElementBar] 反应 +50% →', finalDamage);
   }
 
@@ -535,6 +537,10 @@ export function applyElementalDamageToCreature(gs, target, amount, element = 'ph
   if (element === 'grass') dmg = Math.floor(dmg * FieldEffects.grassElementMultiplier(gs));
 
   // 统一乘区：抗性 / 伤害加成 / 最终伤害加成 / 易伤 / 减伤（设施伤害没有角色归属，不读攻击方加成 / 暴击 / 闪避）
+  // 元素条·反应预判（每段独立、立即生效）
+  const reactionTriggered = !extra.realDamage
+    ? ElementBarSystem.previewReaction(target, element) : false;
+
   const defenderBuffs = buffListFor(gs, target);
   // 元素条·侵蚀减抗（潮涌爆发期间）
   const erosionMods = ElementBarSystem.erosionResistMods(gs, target);
@@ -553,12 +559,8 @@ export function applyElementalDamageToCreature(gs, target, amount, element = 'ph
   });
 
   let finalDamage = resolved.finalDamage;
-  // 元素条·反应（蒸发/融化/碎冰）：本次攻击最终伤害 +50%
-  const tbar = target?.elementBar;
-  if (!extra.realDamage && tbar?.reactedThisHit) {
-    finalDamage = Math.floor(finalDamage * 1.5);
-    tbar.reactedThisHit = false;
-  }
+  // 元素条·反应 +50%（本段已预判触发）
+  if (reactionTriggered) finalDamage = Math.floor(finalDamage * 1.5);
 
   const applied = applyDamage(target, finalDamage, { element, isReal: !!extra.realDamage, ...extra });
 
