@@ -92,6 +92,7 @@ import { initPassiveItems } from '../src/systems/PassiveItemSystem.js';
 import { advanceTurn } from '../src/systems/TurnSystem.js';
 import { FieldEffects } from '../src/systems/FieldEffects.js';
 import { calculateDamage, applyElementalDamageToCreature } from '../src/systems/CombatSystem.js';
+import { stepProjectiles } from '../src/systems/ProjectileSystem.js';
 import { tickAlcoholAddiction, ALCOHOL_DEBUFF, ALCOHOL_SOBER_DAYS } from '../src/systems/AlcoholGrimoires.js';
 
 let pass = 0, fail = 0;
@@ -310,22 +311,26 @@ head('8. 地块元素伤害链路：applyElementalDamageToCreature + 春光好')
   const r3 = applyElementalDamageToCreature(gs, immune, 20, 'grass');
   check(r3?.immune === true && immune.hp === 100, '草元素免疫 → 0 伤害', [r3?.immune, immune.hp]);
 
-  // 卷心菜田块真实链路：每日开始投掷，不再因函数缺失被静默吞掉
+  // 卷心菜田块真实链路：每日开始投掷 → 投射物异步命中（须推进 stepProjectiles）
   give('grimoire_spring_glow');
   put(3, 'facility_cabbage');
   give('item_cabbage', 2);
-  const cabbageTarget = { id: 'dummy_3', kind: 'slime', name: '粘液', category: 'hostile', hp: 100, maxHp: 100, fenceCol: 1, fenceRow: 1 };
+  // 生物必须带 pos（stepProjectiles 按 pos 过滤/追踪），否则被静默跳过
+  const cabbageTarget = { id: 'dummy_3', kind: 'slime', name: '粘液', category: 'hostile', hp: 100, maxHp: 100, pos: { x: 3, y: 1 } };
   gs.creatures = [cabbageTarget];
   HookDispatcher.fire('onDailyStart', { gs });
+  // 推进投射物直到命中（追踪抛物，数步内必中）
+  for (let i = 0; i < 10 && gs.projectiles?.length; i++) stepProjectiles(gs, 0.2);
   check(cabbageTarget.hp === 79, '卷心菜投掷落到 21 草伤', cabbageTarget.hp);
 
   // 致死目标立即入队并 flush（从 gs.creatures 移除）
   put(3, 'facility_cabbage');
   tile(3).dailyFlags = {};
   give('item_cabbage', 1);
-  const dying = { id: 'dummy_4', kind: 'slime', name: '粘液', category: 'hostile', hp: 10, maxHp: 100, fenceCol: 1, fenceRow: 1 };
+  const dying = { id: 'dummy_4', kind: 'slime', name: '粘液', category: 'hostile', hp: 10, maxHp: 100, pos: { x: 3, y: 1 } };
   gs.creatures = [dying];
   HookDispatcher.fire('onDailyStart', { gs });
+  for (let i = 0; i < 10 && gs.projectiles?.length; i++) stepProjectiles(gs, 0.2);
   check(gs.creatures.length === 0, '地块伤害击杀 → 立即移出生物列表', gs.creatures.length);
   gs.creatures = [];
 }

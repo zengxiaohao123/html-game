@@ -509,7 +509,9 @@ head('8. 蓝星果：储存 / 半径 / 变异只掷一次 / 角色光环');
   const hp0 = gs.player.maxHp;
   gs.player.x = ANCHOR;
   syncBlueBreath(gs);
-  check(gs.player.maxHp === Math.round(hp0 * 1.25), `角色最大生命 +25%（${hp0} → ${gs.player.maxHp}）`);
+  // 蓝息光环按 StatBonusSystem.round1（保留 1 位小数）口径，非整数四舍五入
+  const expectHp = Math.round(hp0 * 1.25 * 10) / 10;
+  check(Math.abs(gs.player.maxHp - expectHp) < 1e-9, `角色最大生命 +25%（${hp0} → ${gs.player.maxHp}，期望 ${expectHp}）`);
   gs.player.x = -1;
   gs.player.loc = null;
   syncBlueBreath(gs);
@@ -927,7 +929,8 @@ head('15. 随机池补向日葵 / 野生种子放置即抽池 / 艾草新特性'
   gs.player.hp = Math.max(1, Math.floor(gs.player.maxHp / 2));
   const hpBefore = gs.player.hp;
   blessTile(ANCHOR);
-  const expectHeal = Math.max(1, Math.round(gs.player.maxHp * 0.25));
+  // 回复口径：floor(maxHp*0.25)（与治疗实现一致，非四舍五入）
+  const expectHeal = Math.max(1, Math.floor(gs.player.maxHp * 0.25));
   check(gs.player.hp >= hpBefore && gs.player.hp - hpBefore >= Math.min(expectHeal, gs.player.maxHp - hpBefore),
     '受祝福回复 25% 生命', { hpBefore, hp: gs.player.hp, maxHp: gs.player.maxHp });
 

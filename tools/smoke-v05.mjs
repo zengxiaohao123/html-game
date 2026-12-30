@@ -128,8 +128,8 @@ assert(gs.map.outerTiles[3].contentId === 'facility_tent', '帐篷替换成功')
 assert(countItem(gs, 'facility_wheat') === 0, '旧设施消失（v0.5 帐篷不再把旧内容带回背包）');
 assert(Object.keys(gs.map.outerTiles[3].contentState).length === 0, '旧 contentState 已清空');
 
-head('载具 15 种定义');
-assert(Object.keys(VEHICLES).length === 15, '载具 15 种', Object.keys(VEHICLES).length);
+head('载具 16 种定义');
+assert(Object.keys(VEHICLES).length === 16, '载具 16 种', Object.keys(VEHICLES).length);
 assert(VEHICLES.vehicle_horse.movePattern === 'range', '马匹 = 距离型');
 assert(JSON.stringify(VEHICLES.vehicle_tractor.landFilter?.tier2) === JSON.stringify(['田块']), '拖拉机落点只能是田块');
 assert(VEHICLES.vehicle_chance.persistent === true, '巧遇不因次数耗尽消失');
