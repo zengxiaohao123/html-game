@@ -67,7 +67,7 @@ export class SpiritArea {
       const gs = window.__gameDirector?.getGS?.();
       const tileIdx = gs?.player?.x ?? 0;
       EventBus.emit(GE.TILE_CLICKED, { tileIdx });
-      EventBus.emit('ui:infoShowBless', {});
+      EventBus.emit(GE.INFO_SHOW_BLESS, {});
     });
 
     return this.root;

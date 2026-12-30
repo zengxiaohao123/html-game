@@ -1977,7 +1977,7 @@ export class InfoPanel {
     });
 
     // 精灵点击 → 祈福模式
-    EventBus.on('ui:infoShowBless', () => {
+    EventBus.on(GE.INFO_SHOW_BLESS, () => {
       this.showBlessTab();
     });
 

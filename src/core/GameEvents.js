@@ -73,6 +73,7 @@ export const GE = {
   UI_PANEL_CLOSE: 'ui:panel:close',
   UI_MODE_CHANGE: 'ui:mode:change',
   TOAST_SHOW:     'toast:show',
+  INFO_SHOW_BLESS: 'ui:infoShowBless',   // 点击精灵 → 信息区切到祈福 tab
 
   // —— 道具指向（需要选目标地块的消耗道具）——
   TARGETING_START: 'targeting:start',
