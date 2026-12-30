@@ -9,7 +9,6 @@
 import { EventBus } from './core/EventBus.js';
 import { GE } from './core/GameEvents.js';
 import { devLog } from './core/Logger.js';
-import { InventorySystem } from './systems/InventorySystem.js';
 
 // 系统
 import { GameDirector } from './systems/GameDirector.js';
@@ -118,41 +117,6 @@ initUseItems();
 let gameMounted = false;
 let inventoryPanel = null;
 
-/** 新开局预设 HotBar 与初始技能卡（只在新游戏进入时注入，读档不注入） */
-function applyNewGamePresets(gs) {
-  const PRESET_HOTBAR = [
-    { itemId: 'skill_yumo_slash',             qty: 1 },  // Phase 4 技能卡（BuildMode 可放入）
-    { itemId: 'skill_xiayang_flame_strike',   qty: 1 },  // Phase 4 技能卡
-    { itemId: 'skill_luyouyou_careful_shot',  qty: 1 },  // Phase 4 技能卡
-    { itemId: 'facility_tent',               qty: 2 },
-    { itemId: 'facility_potato',              qty: 3 },
-    { itemId: 'facility_strawberry',          qty: 1 },
-    { itemId: 'facility_pea',                 qty: 1 },
-    { itemId: 'resource_shop',                qty: 1 },
-  ];
-  PRESET_HOTBAR.forEach((p, i) => {
-    gs.hotbar[i] = { itemId: p.itemId };  // 只存 itemId，不存 qty
-    InventorySystem.addItem(gs, p.itemId, p.qty);
-  });
-
-  // Phase 4 —— 初始技能卡（按 characters.js 实导出的 SKILLS）
-  //   每人给 2 张常用卡，共 7 种，BuildMode 里可放进地块触发消耗
-  const PRESET_SKILL_CARDS = [
-    // 余默
-    { itemId: 'skill_yumo_slash',        qty: 1 },
-    { itemId: 'skill_yumo_desperate',     qty: 1 },
-    { itemId: 'skill_yumo_pioneer',       qty: 1 },
-    // 夏阳
-    { itemId: 'skill_xiayang_flame_strike', qty: 1 },
-    { itemId: 'skill_xiayang_ignite',       qty: 1 },
-    // 陆悠悠
-    { itemId: 'skill_luyouyou_careful_shot', qty: 1 },
-    { itemId: 'skill_luyouyou_wind_stop',    qty: 1 },
-  ];
-  PRESET_SKILL_CARDS.forEach((p) => InventorySystem.addItem(gs, p.itemId, p.qty));
-  devLog.info('[main] 初始技能卡', PRESET_SKILL_CARDS.map(p => p.itemId).join(', '));
-}
-
 /** 挂载整个游戏场景（地图 / HUD / 游戏面板）。只在真正进入主地图时调用一次。 */
 function mountGameScene(gs) {
   const mapView = new MapView();
@@ -222,7 +186,7 @@ function mountGameScene(gs) {
 
 // 进入游戏场景的统一收口：由 GameDirector 在「新的游戏」/「读档成功」后回调
 director.onEnterGame = (gs, mode) => {
-  if (mode === 'new') applyNewGamePresets(gs);
+  if (mode === 'new') director.applyNewGamePresets(gs);
 
   if (!gameMounted) {
     mountGameScene(gs);

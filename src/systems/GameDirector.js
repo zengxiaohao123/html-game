@@ -199,6 +199,42 @@ export class GameDirector {
   }
 
   /**
+   * 新开局预设：HotBar 预设格 + 初始技能卡（只在新游戏进入时注入，读档不注入）。
+   * 历史上这段在 main.js 的 applyNewGamePresets 里，与 start() 的 INITIAL_ITEMS 分两处；
+   * 现统一到 GameDirector，作为"新开局注入"的单一入口。数值保持原样，不合并。
+   * @param {object} gs
+   */
+  applyNewGamePresets(gs) {
+    const PRESET_HOTBAR = [
+      { itemId: 'skill_yumo_slash',             qty: 1 },
+      { itemId: 'skill_xiayang_flame_strike',   qty: 1 },
+      { itemId: 'skill_luyouyou_careful_shot',  qty: 1 },
+      { itemId: 'facility_tent',               qty: 2 },
+      { itemId: 'facility_potato',              qty: 3 },
+      { itemId: 'facility_strawberry',          qty: 1 },
+      { itemId: 'facility_pea',                 qty: 1 },
+      { itemId: 'resource_shop',                qty: 1 },
+    ];
+    PRESET_HOTBAR.forEach((p, i) => {
+      gs.hotbar[i] = { itemId: p.itemId };  // 只存 itemId，不存 qty
+      InventorySystem.addItem(gs, p.itemId, p.qty);
+    });
+
+    // 初始技能卡（按 characters.js 实导出的 SKILLS）：每人 2 张常用卡
+    const PRESET_SKILL_CARDS = [
+      { itemId: 'skill_yumo_slash',          qty: 1 },
+      { itemId: 'skill_yumo_desperate',      qty: 1 },
+      { itemId: 'skill_yumo_pioneer',         qty: 1 },
+      { itemId: 'skill_xiayang_flame_strike', qty: 1 },
+      { itemId: 'skill_xiayang_ignite',      qty: 1 },
+      { itemId: 'skill_luyouyou_careful_shot', qty: 1 },
+      { itemId: 'skill_luyouyou_wind_stop',   qty: 1 },
+    ];
+    PRESET_SKILL_CARDS.forEach((p) => InventorySystem.addItem(gs, p.itemId, p.qty));
+    devLog.info('[GameDirector] 初始技能卡', PRESET_SKILL_CARDS.map((p) => p.itemId).join(', '));
+  }
+
+  /**
    * 启动游戏：创建 GS + 注册设施 + 广播 BOOT
    */
   start() {
