@@ -180,7 +180,7 @@ export class HotBar {
   /**
    * 探索模式点击快捷栏：按物品自身规则处理。
    * 消耗道具 → 能直接用就直接用，需要目标地块就进入既有指向模式；
-   * 地块内容 → 提示到建造模式使用；产物 / 装备 / 收藏品（被动）→ 展示物品库原文。
+   * 地块内容 → 提示到建造模式使用；产物 / 装备 / 收藏品（被动）→ 展示数据库原文。
    */
   _useFromHotbar(gs, itemId) {
     if (!gs) return;
@@ -209,7 +209,7 @@ export class HotBar {
       return;
     }
 
-    // 产物 / 装备 / 收藏品等没有主动使用动作 → 展示物品库原文，不做死格子
+    // 产物 / 装备 / 收藏品等没有主动使用动作 → 展示数据库原文，不做死格子
     EventBus.emit(GE.TOAST_SHOW, {
       text: def?.description ? `${def.emoji || '📦'} ${name}：${def.description}` : `📦 ${name}`,
       duration: 2600,
@@ -320,7 +320,7 @@ export class HotBar {
           group = 'items';
           fallback = item;
         } else {
-          // 地形（含小径）：与背包同口径走 terrains 组，再回退物品库 emoji
+          // 地形（含小径）：与背包同口径走 terrains 组，再回退数据库 emoji
           const terrain = Assets.getEmoji('terrains', itemId);
           const libEmoji = ITEMS?.[itemId]?.emoji;
           if (terrain && terrain !== '❓') {

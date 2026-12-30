@@ -152,7 +152,7 @@ export function explodeMine(gs, mine) {
   for (const c of affected) {
     // 统一伤害管线：抗性 / 伤害加成 / 最终加成 / 易伤 / 减伤 / 护盾
     // （地雷无角色归属 → 不参与暴击 / 闪避 / 天赋，固定数值口径不变）
-    const res = CombatSystem.applyElementalDamageToCreature(gs, c, baseDamage, 'fire', { source: 'mine' });
+    const res = CombatSystem.applyElementalDamageToCreature(gs, c, baseDamage, 'fire', { source: 'mine', attackCode: 'ATK-F-007' });
     if (!res?.immune && res?.hpDamage > maxApplied) maxApplied = res.hpDamage;
 
     // 晕眩与伤害独立：即使免疫火伤也会被震晕

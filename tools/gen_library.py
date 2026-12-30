@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-gen_library.py —— 把《转盘农场_物品库.xlsx》转成 src/data/generated/library.js
+gen_library.py —— 把《转盘农场_数据库.xlsx》转成 src/data/generated/library.js
 
 设计原则：
   * 表格是唯一真相源（设计文档 v0.5 §10/§11/§14 已明示）。
@@ -25,12 +25,13 @@ import xml.etree.ElementTree as ET
 
 NS = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-XLSX = os.path.join(os.path.dirname(ROOT), 'docs', '转盘农场_物品库.xlsx')
+XLSX = os.path.join(os.path.dirname(ROOT), 'docs', '转盘农场_数据库.xlsx')
 META = os.path.join(ROOT, 'tools', 'lib_meta.json')
 OUT = os.path.join(ROOT, 'src', 'data', 'generated', 'library.js')
 
-SHEET = {'说明': 1, '物品总表': 2, '分类字典': 3, '词条字典': 4,
-         '产出与掉落': 5, '生物参考': 6, '随机池': 7, '待补录': 8}
+SHEET = {'说明': 1, '物品总表': 2, '分类字典': 3, '术语总览': 4,
+         '产出与掉落': 5, '生物参考': 6, '随机池': 7, '待补录': 8,
+         '攻击附着': 9, '元素条参数': 10}
 
 # 生物不是物品，走单独的 id 映射（与 src/data/creatures.js 保持一致）
 BIO2ID = {
@@ -185,13 +186,76 @@ def parse_outputs(rows):
 
 
 def parse_glossary(rows):
-    header_i = next(i for i, r in enumerate(rows) if r and r[0] == '词条')
+    """术语总览：术语 / 类型 / 归属机制 / 别名 / 玩家版 / 非玩家版 / 是否上屏 / 状态 / 备注"""
+    header_i = next(i for i, r in enumerate(rows) if r and r[0] == '术语')
     out = []
     for r in rows[header_i + 1:]:
-        if not r or not r[0] or r[0].startswith('词条字典'):
+        if not r or not r[0]:
             continue
-        c = r + [''] * (4 - len(r))
-        out.append({'term': c[0], 'type': c[1], 'meaning': c[2], 'notes': c[3] or None})
+        c = r + [''] * (9 - len(r))
+        out.append({
+            'term': c[0],
+            'type': c[1],
+            'scope': c[2] if c[2] not in ('', '—') else None,
+            'alias': c[3] if c[3] not in ('', '—') else None,
+            'meaning': c[4],                 # 玩家版释义（TermText 浮层只读这个）
+            'devMeaning': c[5] or None,      # 非玩家版口径，永不上屏
+            'onScreen': c[6] != '否',
+            'status': c[7] or None,
+            'notes': c[8] or None,
+        })
+    return out
+
+
+def parse_attacks(rows):
+    """攻击附着：每次攻击 × 每段伤害 一行。键为攻击编号（SKL-* / ATK-F-* / ATK-E-*）。"""
+    header_i = next(i for i, r in enumerate(rows) if r and r[0] == '攻击编号')
+    out = {}
+    for r in rows[header_i + 1:]:
+        if not r or not (r[0].startswith(('SKL-', 'ATK-'))):
+            continue
+        c = r + [''] * (17 - len(r))
+        code = c[0]
+        out.setdefault(code, {
+            'name': c[1], 'sourceType': c[2] or None, 'source': c[3] or None,
+            'sourceFaction': c[4] or None, 'segments': [],
+        })
+        out[code]['segments'].append({
+            'segment': num(c[5]),
+            'desc': c[6] or None,
+            'targetType': c[7] or None,
+            'targetFaction': c[8] or None,
+            'damage': c[9] or None,          # 动态/留空 → None
+            'range': c[10] or None,
+            'targeting': c[11] or None,
+            'element': c[12] if c[12] not in ('', '—') else None,
+            'attach': num(c[13]),
+            'wiring': c[14] or None,
+            'status': c[15] or None,
+            'notes': c[16] or None,
+        })
+    return out
+
+
+def parse_bar_params(rows):
+    """元素条参数：键为参数键（bar.min / burst.decay …）。"""
+    header_i = next(i for i, r in enumerate(rows) if r and r[0] == '分类')
+    out = {}
+    for r in rows[header_i + 1:]:
+        if not r or not r[1]:
+            continue
+        c = r + [''] * (7 - len(r))
+        raw = c[3]
+        numeric = num(raw, float) if re.fullmatch(r'-?\d+(\.\d+)?', str(raw or '').strip()) else None
+        out[c[1]] = {
+            'group': c[0],
+            'name': c[2],
+            'value': (int(numeric) if numeric is not None and float(numeric).is_integer()
+                      else numeric) if numeric is not None else (raw or None),
+            'unit': c[4] or None,
+            'status': c[5] or None,
+            'notes': c[6] or None,
+        }
     return out
 
 
@@ -281,7 +345,7 @@ def assert_verbatim(items, raw):
     for it in items:
         code = it['libCode']
         if it['description'] != raw.get(code, ''):
-            problems.append('%s %s 的描述与物品库原文不一致' % (code, it['name']))
+            problems.append('%s %s 的描述与数据库原文不一致' % (code, it['name']))
         if not it['description']:
             problems.append('%s %s 的描述为空' % (code, it['name']))
         if it['description'] != it['description'].strip():
@@ -332,9 +396,11 @@ def main():
 
     pools = parse_pools(sheets['随机池'], code2id)
     outputs = parse_outputs(sheets['产出与掉落'])
-    glossary = parse_glossary(sheets['词条字典'])
+    glossary = parse_glossary(sheets['术语总览'])
     creatures = parse_creatures(sheets['生物参考'])
     todo = parse_todo(sheets['待补录'])
+    skill_elements = parse_attacks(sheets['攻击附着'])
+    bar_params = parse_bar_params(sheets['元素条参数'])
 
     # ---- 校验 ----
     problems = []
@@ -351,6 +417,21 @@ def main():
                 problems.append('%s 引用了未知编号 %s（%s）' % (p['code'], e['libCode'], e['name']))
     problems.extend(assert_verbatim(items, raw))
 
+    # 攻击附着：技能编号必须是已知技能；每段必须有附着量；有附着的段必须写明元素
+    skill_codes = {it['libCode'] for it in items if it['tier2'] == '技能'}
+    for code, info in skill_elements.items():
+        if code.startswith('SKL-') and code not in skill_codes:
+            problems.append('攻击附着引用了未知技能编号 %s' % code)
+        for seg in info['segments']:
+            if seg['attach'] is None:
+                problems.append('%s 第 %s 段缺少附着元素量' % (code, seg['segment']))
+            # 无附着段（附着量 0）允许不填元素；有附着的段必须写明元素
+            if (seg['attach'] or 0) > 0 and not seg['element']:
+                problems.append('%s 第 %s 段缺少元素' % (code, seg['segment']))
+    for code in sorted(skill_codes):
+        if code not in skill_elements:
+            problems.append('技能 %s 未在「攻击附着」登记' % code)
+
     if problems:
         print('✗ 校验失败：')
         for p in problems:
@@ -364,26 +445,30 @@ def main():
     stat = {'total': len(items), 'byTier1': by_tier,
             'pools': len(pools), 'outputs': len(outputs),
             'glossary': len(glossary), 'creatures': len(creatures),
-            'todo': len(todo)}
+            'todo': len(todo),
+            'skillSegments': sum(len(v['segments']) for v in skill_elements.values()),
+            'barParams': len(bar_params)}
 
-    print('✓ 校验通过：物品 %d 条 / 随机池 %d 个 / 产出 %d 条 / 词条 %d 条 / 生物 %d 条 / 待补 %d 条'
-          % (len(items), len(pools), len(outputs), len(glossary), len(creatures), len(todo)))
+    print('✓ 校验通过：物品 %d 条 / 随机池 %d 个 / 产出 %d 条 / 术语 %d 条 / 生物 %d 条 / 待补 %d 条 '
+          '/ 攻击附着 %d 段 / 元素条参数 %d 条'
+          % (len(items), len(pools), len(outputs), len(glossary), len(creatures), len(todo),
+             stat['skillSegments'], stat['barParams']))
     print('  一级分类：', '、'.join('%s %d' % kv for kv in sorted(by_tier.items(), key=lambda x: -x[1])))
 
     if check_only:
         if os.path.exists(OUT):
             stale = assert_generated_file(OUT, items)
             if stale:
-                print('✗ 生成文件与物品库不一致（请重新运行 python tools/gen_library.py）：')
+                print('✗ 生成文件与数据库不一致（请重新运行 python tools/gen_library.py）：')
                 for p in stale:
                     print('   -', p)
                 return 1
-        print('  （--check 模式，未写盘；已确认生成文件与物品库一致）')
+        print('  （--check 模式，未写盘；已确认生成文件与数据库一致）')
         return 0
 
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('// ⚠️ 本文件由 tools/gen_library.py 从 docs/转盘农场_物品库.xlsx 自动生成，请勿手改。\n')
+        f.write('// ⚠️ 本文件由 tools/gen_library.py 从 docs/转盘农场_数据库.xlsx 自动生成，请勿手改。\n')
         f.write('// 重新生成：python tools/gen_library.py\n')
         f.write('// 手工维护的部分只有 tools/lib_meta.json（编号 → id / emoji）。\n\n')
         f.write('export const LIB_STAT = %s;\n\n' % js(stat))
@@ -399,12 +484,18 @@ def main():
         f.write('};\n\n')
         f.write('/** 产出与掉落（%d 条）—— 表格第 5 张工作表 */\n' % len(outputs))
         f.write('export const OUTPUTS = %s;\n\n' % js(outputs))
-        f.write('/** 词条字典（%d 条）—— 表格第 4 张工作表 */\n' % len(glossary))
+        f.write('/** 术语总览（%d 条）—— 表格第 4 张工作表；meaning = 玩家版，devMeaning = 非玩家版（不上屏）*/\n' % len(glossary))
         f.write('export const GLOSSARY = %s;\n\n' % js(glossary))
         f.write('/** 生物参考（%d 条）—— 表格第 6 张工作表，非物品 */\n' % len(creatures))
         f.write('export const CREATURES_REF = %s;\n\n' % js(creatures))
         f.write('/** 待补录清单（%d 条）—— 表格第 8 张工作表 */\n' % len(todo))
-        f.write('export const TODO_LIST = %s;\n' % js(todo))
+        f.write('export const TODO_LIST = %s;\n\n' % js(todo))
+        f.write('// ── 攻击系统（2026-12-30 数据框架；数值未定项见 ELEMENT_BAR_PARAMS 的 status=「待定」）──\n')
+        f.write('/** 攻击附着（%d 次攻击 / %d 段）—— 表格第 9 张工作表；键为攻击编号 */\n'
+                % (len(skill_elements), stat['skillSegments']))
+        f.write('export const ATTACKS = %s;\n\n' % js(skill_elements))
+        f.write('/** 元素条参数（%d 条）—— 表格第 10 张工作表；键为参数键 */\n' % len(bar_params))
+        f.write('export const ELEMENT_BAR_PARAMS = %s;\n' % js(bar_params))
 
     print('✓ 已写入 %s' % os.path.relpath(OUT, ROOT))
     stale = assert_generated_file(OUT, items)
@@ -413,7 +504,7 @@ def main():
         for p in stale:
             print('   -', p)
         return 1
-    print('✓ 反向断言通过：%d 条 description 与物品库原文逐字一致，备注 0 混入' % len(items))
+    print('✓ 反向断言通过：%d 条 description 与数据库原文逐字一致，备注 0 混入' % len(items))
     return 0
 
 

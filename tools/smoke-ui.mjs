@@ -272,7 +272,7 @@ head_('§16.3 地块视觉层级：地形背景层 ~95% + 放置型道具标志�
   const total2 = flags2.reduce((s, f) => s + parseFloat(f.style.width), 0) + gap2 * (flags2.length - 1);
   assert(total2 <= tileWidth * 0.96, '多个标志沿底边排列不重叠（累计宽度 ≤ 格宽）', { total2, tileWidth });
 
-  // 供后续用例模拟「物品库新增放置型道具」
+  // 供后续用例模拟「数据库新增放置型道具」
   POTIONS.__smoke_placed_a = { name: '烟雾测试放置物A', emoji: '🧪', useEffect: { type: 'placed_smoke_a' } };
   POTIONS.__smoke_placed_b = { name: '烟雾测试放置物B', emoji: '🧴', useEffect: { type: 'placed_smoke_b' } };
   POTIONS.__smoke_placed_c = { name: '烟雾测试放置物C', emoji: '🪆', useEffect: { type: 'placed_smoke_c' } };
@@ -328,7 +328,7 @@ head_('§16.3b 地形变化实时刷新：只更新该格地形背景层，不�
   buttonsWithText(infoPanel.tabsWrap, '状态')[0].click();
   assert(hasText(infoPanel.bodyWrap, '草地'), '前置：信息区状态 tab 显示草地');
 
-  // 草元素量被吃空 → 数据为无地形；不做其它操作，只发地形事件
+  // 草地形量被吃空 → 数据为无地形；不做其它操作，只发地形事件
   tile.terrainAmount = 0;
   tile.terrain = 'terrain_none';
   EventBus.emit(GE.TILE_TERRAIN_CHANGED, { tileIdx });
@@ -1536,14 +1536,14 @@ head_('图标覆盖：PNG 注册存在性 + 全量 icon id 回退安全');
       : id.startsWith('terrain_') ? 'terrains'
         : 'items');
 
-  // 全量 icon id 宇宙：物品库 93 + 生物 9 + 角色 3 + 精灵 3 + 技能 20 + 状态 6 + 天赋 6
+  // 全量 icon id 宇宙：数据库 93 + 生物 9 + 角色 3 + 精灵 3 + 技能 20 + 状态 6 + 天赋 6
   //   + UI 固定 19 + 商人 2 + 日常任务 4（后三者 id/emoji 与调用点源码一致，见 FuncBar/TopBar/ShopPanel/TaskPanel）
   const universe = [];
   for (const [id, def] of Object.entries(ITEMS)) universe.push({ group: groupOf(id), id, def });
   for (const [id, def] of Object.entries(CREATURES)) universe.push({ group: 'creatures', id, def });
   for (const def of Object.values(CHARACTERS)) universe.push({ group: 'ui', id: def.id, def });
   for (const def of Object.values(SPIRITS)) universe.push({ group: 'creatures', id: def.id, def });
-  // 技能 skill_* 已在 ITEMS（物品库）内，不重复计入
+  // 技能 skill_* 已在 ITEMS（数据库）内，不重复计入
   for (const def of Object.values(BUFFS)) universe.push({ group: 'ui', id: def.id, def });
   for (const def of Object.values(TALENTS)) universe.push({ group: 'ui', id: def.id, def });
   for (const id of Object.keys(Assets.ui)) universe.push({ group: 'ui', id, def: null }); // 含 day/task
@@ -2657,30 +2657,30 @@ head_('第 13 批 波 2：UI 修复验证（门控 / 信息区 / 商店 / 建造
   director.dialogBox = prevDlgW2;
   inputManager.unbind();
 
-  // ── S-03：信息面板地块内容描述回退物品库（def.description） ──
+  // ── S-03：信息面板地块内容描述回退数据库（def.description） ──
   // 测试后期 8 格均已占用 → 直接覆写固定地块（本块为最后一块，无副作用）
   const evtTile = gs.map.outerTiles[0];
   evtTile.contentId = 'resource_event';
   evtTile.contentState = {}; evtTile.dailyFlags = {}; evtTile.states = [];
   infoPanel.selectTile(evtTile.idx);
   buttonsWithText(infoPanel.root, '地块内容')[0].click();
-  assert(hasText(infoPanel.root, '遇到随机事件'), 'S-03：事件点描述回退物品库（遇到随机事件）');
+  assert(hasText(infoPanel.root, '遇到随机事件'), 'S-03：事件点描述回退数据库（遇到随机事件）');
   assert(!hasText(infoPanel.root, '（词条未配置）'), 'S-03：不再出现「（词条未配置）」');
   const cornTile = gs.map.outerTiles[1];
   cornTile.contentId = 'facility_corn';
   cornTile.contentState = {}; cornTile.dailyFlags = {}; cornTile.states = [];
   infoPanel.selectTile(cornTile.idx);
   buttonsWithText(infoPanel.root, '地块内容')[0].click();
-  assert(hasText(infoPanel.root, '获得玉米 ×1'), 'S-03：玉米描述回退物品库（获得玉米 ×1）');
+  assert(hasText(infoPanel.root, '获得玉米 ×1'), 'S-03：玉米描述回退数据库（获得玉米 ×1）');
 
-  // ── L-02：帐篷描述用物品库文案（无「放回背包」） ──
+  // ── L-02：帐篷描述用数据库文案（无「放回背包」） ──
   const tentTile = gs.map.outerTiles[3];
   tentTile.contentId = 'facility_tent';
   tentTile.contentState = {}; tentTile.dailyFlags = {}; tentTile.states = [];
   infoPanel.selectTile(tentTile.idx);
   buttonsWithText(infoPanel.root, '地块内容')[0].click();
   assert(!hasText(infoPanel.root, '放回背包') && hasText(infoPanel.root, '改为回满行动力'),
-    'L-02：帐篷描述 = 物品库文案（无「放回背包」旧文案）');
+    'L-02：帐篷描述 = 数据库文案（无「放回背包」旧文案）');
   EventBus.emit(GE.UI_PANEL_CLOSE, { panel: 'info' });
 
   // ── M-03：踩商店格不自动打开商店（§16.21 改为点击进入） ──
@@ -3647,9 +3647,9 @@ head_('§19 HotBar 全类型物品：拖入 / 点击响应 / 建造模式放置'
     hotBar.slotEls[colIdx].dispatchEvent({ type: 'click', target: hotBar.slotEls[colIdx], preventDefault() {}, stopPropagation() {} });
     EventBus.off(GE.TOAST_SHOW, onToast);
     assert(toasts.some((t) => t.includes(ITEMS['item_wheat'].name)),
-      '产物：点击有明确响应（展示物品库原文，不再是死格子）');
+      '产物：点击有明确响应（展示数据库原文，不再是死格子）');
     assert(toasts.some((t) => t.includes(ITEMS['collectible_royal_pillow'].name)),
-      '收藏品：点击有明确响应（展示物品库原文）');
+      '收藏品：点击有明确响应（展示数据库原文）');
     hotBar._clearSelection();
   }
 
@@ -3799,7 +3799,7 @@ head_('§19 HotBar 全类型物品：拖入 / 点击响应 / 建造模式放置'
   window.__gameDirector = prevGameDirector;
 }
 
-head_('§20 生物详情技能：史莱姆【粘液喷吐】逐字取自物品库，无技能生物保持空态');
+head_('§20 生物详情技能：史莱姆【粘液喷吐】逐字取自数据库，无技能生物保持空态');
 {
   const { getCreatureDef } = await import('../src/data/creatures.js');
   const { CREATURES_REF } = await import('../src/data/items.js');
@@ -3810,9 +3810,9 @@ head_('§20 生物详情技能：史莱姆【粘液喷吐】逐字取自物品�
 
   assert(slimeDef.skills?.length === 2, `史莱姆技能数据 2 条（实测 ${slimeDef.skills?.length}）`);
   const spit = slimeDef.skills.find((s) => s.name === '粘液喷吐');
-  assert(spit && spit.description === expectedSpit, '【粘液喷吐】描述与物品库 BIO-003 逐字一致');
+  assert(spit && spit.description === expectedSpit, '【粘液喷吐】描述与数据库 BIO-003 逐字一致');
   const immune = slimeDef.skills.find((s) => s.name === '元素免疫');
-  assert(immune && immune.description === expectedImmune, '【元素免疫】描述与物品库 BIO-003 逐字一致');
+  assert(immune && immune.description === expectedImmune, '【元素免疫】描述与数据库 BIO-003 逐字一致');
   assert(getCreatureDef('slime_rock').skills?.length === 2, '7 个史莱姆变体全部带技能');
   assert(getCreatureDef('chick').skills === undefined, '小鸡无技能字段（保持空态）');
 
@@ -3833,7 +3833,7 @@ head_('§20 生物详情技能：史莱姆【粘液喷吐】逐字取自物品�
   slimeCard.click();
   buttonsWithText(infoPanel.root, '技能')[0].click();
   assert(hasText(infoPanel.root, '【粘液喷吐】'), '技能 tab 显示【粘液喷吐】');
-  assert(infoPanel.root.textContent.includes(spit.description), '技能描述逐字上屏（与物品库一致）');
+  assert(infoPanel.root.textContent.includes(spit.description), '技能描述逐字上屏（与数据库一致）');
   assert(hasText(infoPanel.root, '【元素免疫】'), '被动技能【元素免疫】一并显示');
   assert(!hasText(infoPanel.root, '暂无技能'), '有技能时不显示空态');
 
@@ -3881,7 +3881,7 @@ head_('§21 术语行内组件（唯一实现）+ 展示词条徽章分离 + 状
   assert(!!pop && pop.style.display === 'block', '点击术语 → 释义浮层出现');
   assert(pop.style.position === 'fixed' && Number(pop.style.zIndex) >= 8000,
     '浮层 fixed 定位且层级高于面板（不被面板/滚动容器裁切）');
-  assert(pop.textContent.includes(slimeG.meaning), '浮层释义与词条字典逐字一致');
+  assert(pop.textContent.includes(slimeG.meaning), '浮层释义与术语总览逐字一致');
   assert(!pop.textContent.includes(slimeG.notes || '\u0000'),
     '浮层只显示释义，不上屏内部备注');
   hideTermPopover();
@@ -3945,7 +3945,7 @@ head_('§21 术语行内组件（唯一实现）+ 展示词条徽章分离 + 状
   codexTerms[0].click();
   const tName = codexTerms[0].attributes['data-term'];
   const tG = GLOSSARY.find((g) => g.term === tName);
-  assert(pop.textContent.includes(tG.meaning), '图鉴术语浮层与词条字典逐字一致');
+  assert(pop.textContent.includes(tG.meaning), '图鉴术语浮层与术语总览逐字一致');
   hideTermPopover();
 
   // ── 7) 角色状态列表：数据驱动列全部 debuff（虚弱 / 易伤含强度与剩余回合）
@@ -3964,7 +3964,7 @@ head_('§21 术语行内组件（唯一实现）+ 展示词条徽章分离 + 状
   assert(infoPanel.root.textContent.includes('余默'), '点击角色卡片进入角色详情');
   const playerText = infoPanel.root.textContent;
   assert(playerText.includes('【虚弱】 25% · 剩余 1 回合'), '角色信息区列出【虚弱】+强度+剩余回合');
-  assert(playerText.includes(weakG.meaning), '状态含义逐字取词条字典');
+  assert(playerText.includes(weakG.meaning), '状态含义逐字取术语总览');
   const weakTerm = findAll(infoPanel.root, (el) => el._classes && el._classes.has('term-inline')
     && el.attributes['data-term'] === '虚弱')[0];
   assert(!!weakTerm, '状态名按术语样式（可点击）');

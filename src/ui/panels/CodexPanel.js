@@ -27,7 +27,7 @@ const TABS = [
 
 const EMOJI_FONT = '"Segoe UI Emoji",sans-serif';
 
-/** 按物品库归类取 iconEl 的 group（与 ForgePanel 同约定） */
+/** 按数据库归类取 iconEl 的 group（与 ForgePanel 同约定） */
 function iconGroupOfItem(it) {
   if (it?.tier2 === '田块' || it?.tier2 === '设施') return 'facilities';
   if (it?.tier2 === '资源') return 'resources';
@@ -339,7 +339,7 @@ export class CodexPanel {
       ['分类', [it.tier1, it.tier2, it.tier3].filter(Boolean).join(' · ') || '—'],
       ['价值', it.value != null ? `🪙 ${it.value}` : '—'],
     ];
-    // 价格：取物品库随机池里的买价；没有价格的物品不显示这一行
+    // 价格：取数据库随机池里的买价；没有价格的物品不显示这一行
     const price = getBuyPrice(it.id);
     if (price != null) rows.push(['价格', `🪙 ${price}`]);
     rows.forEach(([k, v]) => this._addDetailRow(k, v));

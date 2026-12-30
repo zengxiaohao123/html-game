@@ -20,7 +20,7 @@ import { devLog } from '../../core/Logger.js';
 
 function itName(id) { return ITEMS[id]?.name || id; }
 
-/** 按物品库归类取 iconEl 的 group（参考数据 tier1/tier2） */
+/** 按数据库归类取 iconEl 的 group（参考数据 tier1/tier2） */
 function iconGroupOf(itemId) {
   const d = ITEMS[itemId];
   if (d?.tier2 === '田块' || d?.tier2 === '设施') return 'facilities';

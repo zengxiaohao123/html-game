@@ -66,7 +66,7 @@ export const DOOR_FACILITIES = new Set(['facility_henhouse', 'facility_slimehous
 
 /**
  * 放养进食规则（§13.4）：只有草食生物（数据标记 `feedByGrass`）会吃草；
- * 每只每日至多消耗 1 草元素量（1 次 = 地块元素量 -1，不走背包），
+ * 每只每日至多消耗 1 草地形量（1 次 = 地块地形量 -1，不走背包），
  * 吃到即进入【已投喂】，本日内不再继续吃草；次日开始时统一转回【饥饿】。
  */
 export const GRASS_ELEMENTS_PER_CREATURE_PER_DAY = 1;
@@ -973,15 +973,15 @@ function syncPrimaryFenceTile(gs, creature) {
 /**
  * 进入草地形时吃草（§13.4 放养进食）。
  * 仅草食生物（`feedByGrass` 数据标记，如小鸡 / 成鸡）会吃草；
- * 吃到草立即消耗 GRASS_ELEMENTS_PER_CREATURE_PER_DAY（1 元素量）并转为【已投喂】，
+ * 吃到草立即消耗 GRASS_ELEMENTS_PER_CREATURE_PER_DAY（1 地形量）并转为【已投喂】，
  * 【已投喂】状态下本日内不再继续吃草（次日开始时统一转回【饥饿】）。
- * 消耗直接扣地块元素量，不走背包库存。
+ * 消耗直接扣地块地形量，不走背包库存。
  * @returns {boolean} 本次是否实际发生了消耗
  */
 export function consumeGrassOnEnter(gs, creature, newTile) {
   if (!newTile || !creature) return false;
   const def = getCreatureDef(creature.kind);
-  // 只有草食生物（数据标记 feedByGrass：小鸡 / 成鸡）才吃草；史莱姆等非草食生物不消耗草元素量
+  // 只有草食生物（数据标记 feedByGrass：小鸡 / 成鸡）才吃草；史莱姆等非草食生物不消耗草地形量
   if (!def?.feedByGrass) return false;
   if (normalizeTerrain(newTile.terrain) !== 'terrain_grass' || (newTile.terrainAmount ?? 0) <= 0) return false;
   // 【已投喂】本日内不会再继续吃草（含当日已啃过草 / 次日开始时尚未重置的边界态）
@@ -1261,7 +1261,7 @@ export function feedCreature(gs, creatureId, amount = 1) {
 }
 
 /**
- * 击杀掉落发放（物品库 05 表 BIO drops 列）：
+ * 击杀掉落发放（数据库 05 表 BIO drops 列）：
  *   BIO-001 小鸡 → 生肉 ×1；BIO-002 鸡 → 生肉 ×3；BIO-003 史莱姆 → 史莱姆凝胶 ×1
  * 所有击败路径（技能 / 连携技 / 燃烧）统一调用。
  */
@@ -1328,7 +1328,7 @@ export function onDayEnd(gs) {
         // 已投喂：成长值 +（10 + 心情值）
         if (c.growthMax > 0) c.growth = (c.growth || 0) + 10 + (c.mood || 0);
       } else {
-        // 饥饿：心情 -1、成长值 +5（物品库 03 表 A21，2026-11-03 裁决确认）
+        // 饥饿：心情 -1、成长值 +5（数据库 03 表 A21，2026-11-03 裁决确认）
         if (c.growthMax > 0) c.growth = (c.growth || 0) + 5;
         c.mood = Math.max(-5, (c.mood || 0) - 1);
         devLog.info('[CreatureSystem] 饥饿心情-1:', c.id);
@@ -1425,7 +1425,7 @@ export function onDayStart(gs) {
 
   // ── 2) 史莱姆粘液喷吐（完整实装：5% / 超载 15%） ──
   const outerTiles = gs.map.outerTiles || [];
-  // B-12：物品库 BIO-003「危险生物超容量时改为 15%」—— 条件是"当前数量超容量"本身，
+  // B-12：数据库 BIO-003「危险生物超容量时改为 15%」—— 条件是"当前数量超容量"本身，
   //   而不是惩罚激活标志（dangerOverloaded 要等警告期 2 天后才为 true）。
   const dangerCapNow = 4 + capacityExtra(gs);
   const dangerOverCapacity = countByCategory(gs, 'danger') > dangerCapNow;
@@ -1525,7 +1525,7 @@ export function applyOverloadTrueDamage(gs, category, reason) {
 
 function updateCapacityAndPunish(gs) {
   const cap = gs.capacity || (gs.capacity = {});
-  // P1-2 容量扩格加成（§13.1 / 物品库 05 表头）：栅栏每多 1 格空间 → 友善 +1、危险 +1。
+  // P1-2 容量扩格加成（§13.1 / 数据库 05 表头）：栅栏每多 1 格空间 → 友善 +1、危险 +1。
   //   v0.6：生效小径格被视为外圈地块，不再提供栅栏内空间（统一由 capacityExtra 计算）。
   const extra = capacityExtra(gs);
   cap.friendly = 4 + extra;

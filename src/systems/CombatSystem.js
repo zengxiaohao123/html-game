@@ -21,6 +21,7 @@ import { AllyBonusSystem } from './AllyBonusSystem.js';
 import { addGold, getGold } from './GoldSystem.js';
 import * as DamagePipeline from './DamagePipeline.js';
 import * as ShieldSystem from './ShieldSystem.js';
+import { ElementBarSystem } from './ElementBarSystem.js';
 
 // 注：CombatSystem 不直接 import LinkSkillSystem（循环依赖），
 // 而是 emit GE.ELEMENT_DAMAGE_APPLIED 事件，由 LinkSkillSystem 在 main.js 里订阅
@@ -234,6 +235,13 @@ export function calculateDamage(opts) {
 
   // ── 4.5 统一乘区：元素加成 / 抗性 / 护盾 / 伤害加成 / 最终伤害加成 / 易伤 / 减伤 ──
   const defenderBuffs = buffListFor(gs, defender);
+  // 元素条·侵蚀减抗（潮涌爆发期间）：作为 add 注入抗性修正
+  const erosionMods = ElementBarSystem.erosionResistMods(gs, defender);
+  if (erosionMods) {
+    for (const [el, add] of Object.entries(erosionMods)) {
+      defenderBuffs.push({ id: 'erosion_resist', params: { resistanceMod: { element: el, add } } });
+    }
+  }
   const rawFinal = DamagePipeline.resolveDamage({
     amount: rawDamage,
     element: dmgElement,
@@ -251,6 +259,15 @@ export function calculateDamage(opts) {
   if (!realDamage && (dmgElement === 'fire' || dmgElement === 'thunder')) {
     const frozenBonus = consumeFrozenOnHit(defender);
     if (frozenBonus > 0) finalDamage = Math.floor(finalDamage * (1 + frozenBonus));
+  }
+
+  // 元素条·反应（蒸发/融化/碎冰）：本次攻击最终伤害 +50%
+  const bar = defender?.elementBar;
+  if (!realDamage && bar?.reactedThisHit) {
+    const bonus = 0.5; // reaction.finalDmgBonus = 50%
+    finalDamage = Math.floor(finalDamage * (1 + bonus));
+    bar.reactedThisHit = false; // 一次性消费
+    devLog.info('[ElementBar] 反应 +50% →', finalDamage);
   }
 
   // ── 5. 真实伤害：无视抗性 / 减伤 / 闪避 / 护盾，但吃伤害加成、真实伤害加成、最终加成、易伤、暴击 ──
@@ -343,6 +360,16 @@ export function calculateDamage(opts) {
       byRoleId: attackerRoleId,
       target: defender,
     });
+  }
+
+  // ── 9.5 元素条附着（2026-12-30）──
+  // 技能伤害命中 → 按攻击表附着对应元素量；物理/真实不附着。
+  // skill.libCode 由 SkillSystem 传入（opts.skill.libCode），缺省则不附着。
+  if (gs && defender && !realDamage && dmgElement && dmgElement !== 'physical') {
+    const attackCode = opts.skill?.libCode || opts.attackCode;
+    if (attackCode) {
+      ElementBarSystem.applyAttachment(gs, defender, dmgElement, undefined, { attackCode });
+    }
   }
 
   // ── 10. 生命归 0 惩罚（§5.4，如果最终还是打到 0） ──
@@ -509,6 +536,13 @@ export function applyElementalDamageToCreature(gs, target, amount, element = 'ph
 
   // 统一乘区：抗性 / 伤害加成 / 最终伤害加成 / 易伤 / 减伤（设施伤害没有角色归属，不读攻击方加成 / 暴击 / 闪避）
   const defenderBuffs = buffListFor(gs, target);
+  // 元素条·侵蚀减抗（潮涌爆发期间）
+  const erosionMods = ElementBarSystem.erosionResistMods(gs, target);
+  if (erosionMods) {
+    for (const [el, add] of Object.entries(erosionMods)) {
+      defenderBuffs.push({ id: 'erosion_resist', params: { resistanceMod: { element: el, add } } });
+    }
+  }
   const resolved = DamagePipeline.resolveDamage({
     amount: dmg,
     element,
@@ -518,9 +552,24 @@ export function applyElementalDamageToCreature(gs, target, amount, element = 'ph
     vulnerableMultiplier: vulnerableMultiplier(target, defenderBuffs),
   });
 
-  const applied = applyDamage(target, resolved.finalDamage, { element, isReal: !!extra.realDamage, ...extra });
+  let finalDamage = resolved.finalDamage;
+  // 元素条·反应（蒸发/融化/碎冰）：本次攻击最终伤害 +50%
+  const tbar = target?.elementBar;
+  if (!extra.realDamage && tbar?.reactedThisHit) {
+    finalDamage = Math.floor(finalDamage * 1.5);
+    tbar.reactedThisHit = false;
+  }
+
+  const applied = applyDamage(target, finalDamage, { element, isReal: !!extra.realDamage, ...extra });
+
+  // 元素条附着（2026-12-30）：设施/投射物命中 → 按攻击表附着
+  // extra.attackCode 由 ProjectileSystem / MineSystem 传入（ATK-F-*）；物理/真实不附着。
+  if (gs && target && !extra.realDamage && element && element !== 'physical' && extra.attackCode) {
+    ElementBarSystem.applyAttachment(gs, target, element, undefined, { attackCode: extra.attackCode });
+  }
+
   return {
-    finalDamage: resolved.finalDamage,
+    finalDamage,
     finalElement: element,
     immune: false,
     absorbed: applied.absorbed,

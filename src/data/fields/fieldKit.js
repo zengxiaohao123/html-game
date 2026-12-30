@@ -74,7 +74,7 @@ export function eachOwnTile(gs, id, fn, { skipSuppressed = true } = {}) {
   }
 }
 
-/** 生成田块定义：名称 / 描述 / emoji 从物品库同步，避免两处文本不一致 */
+/** 生成田块定义：名称 / 描述 / emoji 从数据库同步，避免两处文本不一致 */
 export function defineField({ id, emoji, value = 1, register }) {
   return {
     id,

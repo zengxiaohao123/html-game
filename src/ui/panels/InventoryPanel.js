@@ -585,7 +585,7 @@ export class InventoryPanel {
           });
         }
 
-        // M-10：优先显示条目实际价值（如郁金香每日随机价），回退物品库静态价值
+        // M-10：优先显示条目实际价值（如郁金香每日随机价），回退数据库静态价值
         const ITEM = ITEMS[entry.itemId];
         const val = (typeof entry.value === 'number')
           ? entry.value
@@ -642,7 +642,7 @@ export class InventoryPanel {
     return ItemTargeting.needsTarget(itemId);
   }
 
-  /** 物品图标（iconEl）：group 按物品库 tier1/tier2 归类，原 emoji 作回退 */
+  /** 物品图标（iconEl）：group 按数据库 tier1/tier2 归类，原 emoji 作回退 */
   _iconElFor(itemId, size) {
     const d = ITEMS[itemId];
     const group = (d?.tier2 === '田块' || d?.tier2 === '设施') ? 'facilities'

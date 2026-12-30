@@ -100,7 +100,7 @@ export const STARTER_ITEMS = [
 export const TEST_GIVE_ALL_CONTENT = true;
 export const TEST_ITEM_QTY = 3;
 
-/** 覆盖范围：物品库二级分类为「田块」「资源」，或一级分类为「道具」 */
+/** 覆盖范围：数据库二级分类为「田块」「资源」，或一级分类为「道具」 */
 const TEST_TIER2 = new Set(['田块', '资源']);
 const TEST_TIER1 = new Set(['道具']);
 

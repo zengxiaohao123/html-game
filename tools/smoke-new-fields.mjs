@@ -611,7 +611,7 @@ head('8e. 展示归类：【压制】/【蓝息】只出现在状态页，不在
   panel._renderBody();
   const stateText = panel.root.textContent;
   check(stateText.includes('【压制】'), '状态页显示【压制】debuff');
-  check(stateText.includes(GLOSSARY.find((g) => g.term === '压制').meaning), '压制行释义取自词条字典');
+  check(stateText.includes(GLOSSARY.find((g) => g.term === '压制').meaning), '压制行释义取自术语总览');
   // 条件型激活：不另起一行播报，改为特性行末尾的彩色（已激活 / 未激活）后缀
   reset();
   put(ANCHOR, 'facility_blue_star_fruit');
@@ -960,7 +960,7 @@ head('15. 随机池补向日葵 / 野生种子放置即抽池 / 艾草新特性'
   check(mushOthers.length > 0 && mushOthers.every((r) => r.kind === 'trait' && r.suppressed),
     '蘑菇（水面）：其余特性整条封禁（红底 + 删除线）', mushOthers);
   check(mushRule?.text === '蘑菇田块所在地块地形为水面时，其余所有特性失效',
-    '蘑菇水面文案与物品库一致', mushRule?.text);
+    '蘑菇水面文案与数据库一致', mushRule?.text);
   const mushCodex = fieldContentRows(null, 'facility_mushroom', { codex: true });
   check(mushCodex.every((r) => !r.suppressed),
     '蘑菇图鉴：永不显示封禁');
@@ -1004,7 +1004,7 @@ head('15. 随机池补向日葵 / 野生种子放置即抽池 / 艾草新特性'
   check(tulipRows[0]?.rarity === 3, '泡沫特性底色 R3', tulipRows[0]);
   const blessRow = fieldContentRows(gs, 'facility_tulip').find((r) => r.text.includes('【受祝福时】'));
   check(blessRow?.text.includes('【受祝福时】立即使价值波动 2 次') && !blessRow?.text.includes('触发 2 次'),
-    '祝福描述取自物品库原文：立即使价值波动 2 次', blessRow);
+    '祝福描述取自数据库原文：立即使价值波动 2 次', blessRow);
   const bubblePassive = fieldContentRows(gs, 'facility_tulip').filter((r) => r.text.startsWith('价值可以为负'));
   check(bubblePassive.length === 1, '泡沫负价值 / 强制拆除合并为一条常态特性', bubblePassive);
   const simpleStack = fieldContentRows(gs, 'facility_tulip').filter((r) => r.text.includes('叠放新的郁金香'));

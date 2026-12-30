@@ -27,7 +27,7 @@ export const POTIONS = {
     useEffect: {
       type: 'facility_trigger_twice',
       triggerCount: 2,
-      // 目标判定见 UseItemSystem.hasDailyStartTrait()：检索物品库触发时点是否含
+      // 目标判定见 UseItemSystem.hasDailyStartTrait()：检索数据库触发时点是否含
       // 【每一日开始时】，不维护名单；不含该时点的地块无效，且不返还已消耗的道具。
       invalidNoReturn: true,
     },

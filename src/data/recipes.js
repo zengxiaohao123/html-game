@@ -1,7 +1,7 @@
 // src/data/recipes.js
 // Forge 合成配方表（阶段 1 从 ForgeSystem.js 抽离）
-// 来源：原 ForgeSystem.js L23-97 写死配方（虚构占位数值，物品库尚无 recipes 表）
-// 未来物品库补充 recipes 定义后，此文件改为 gen_library.py 自动生成。
+// 来源：原 ForgeSystem.js L23-97 写死配方（虚构占位数值，数据库尚无 recipes 表）
+// 未来数据库补充 recipes 定义后，此文件改为 gen_library.py 自动生成。
 //
 // 字段说明：
 //   ingredients: [{ itemId, qty }]  消耗材料

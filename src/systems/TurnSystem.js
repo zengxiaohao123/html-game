@@ -11,6 +11,7 @@ import { SkillSystem } from './SkillSystem.js';
 import { LinkSkillSystem } from './LinkSkillSystem.js';
 import { PendingDeathQueue } from './PendingDeathQueue.js';
 import * as ShieldSystem from './ShieldSystem.js';
+import { ElementBarSystem } from './ElementBarSystem.js';
 
 /** 心力交瘁 debuff id */
 export const BUFF_EXHAUSTED = 'exhausted';
@@ -92,6 +93,9 @@ export function advanceTurn(gs, cost = 1) {
 
   // B-11：连携技冷却按剩余回合递减（§12.7 冷却均以回合计，跨天不清零）
   LinkSkillSystem.advanceCooldowns(gs);
+
+  // ── 元素条 tick（2026-12-30）：爆发衰减 -20/回合、花环 tick、7 回合无变化清零 ──
+  ElementBarSystem.tickElementBars(gs);
 
   // 检查是否强制睡觉（stamina <= MIN_STAMINA = -3）
   if (gs.player.stamina <= MIN_STAMINA) {

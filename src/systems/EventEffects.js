@@ -134,7 +134,7 @@ function applyTerrain(gs, eff, ctx) {
   const tile = getTile(gs, ref);
   if (!tile) return '';
   tile.terrain = terrainId;
-  tile.terrainAmount = terrain.elementAmount || 0;
+  tile.terrainAmount = terrain.terrainAmount || 0;
   EventBus.emit(GE.TILE_TERRAIN_CHANGED, isFenceRef(ref)
     ? { tileIdx: null, tileRef: ref, fenceIdx: fenceIdxOf(gs, ref) }
     : { tileIdx: ref });

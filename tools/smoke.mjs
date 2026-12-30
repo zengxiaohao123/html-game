@@ -349,7 +349,7 @@ console.log('\n═══ 15. 合纵连横 行+列范围伤害（SKL-A-012） ═
   check(s.hp < hp0, `合纵连横对所在行+列敌人结算（${hp0} → ${s.hp}）`);
 }
 
-console.log('\n═══ 16. 生物击杀掉落（物品库 BIO-001/002/003） ═══');
+console.log('\n═══ 16. 生物击杀掉落（数据库 BIO-001/002/003） ═══');
 {
   const g = createInitialState();
   g.inventory.items = [];

@@ -190,7 +190,7 @@ export class VehiclePanel {
         parent: titleBox,
       });
 
-      // 展示词条徽章（数据源为物品库同名条目；无 traits 时不渲染）
+      // 展示词条徽章（数据源为数据库同名条目；无 traits 时不渲染）
       renderTraitBadges(card, ITEMS[String(def.id || '').replace('vehicle_', 'item_')]?.traits);
 
       // 描述：逐字取数据层，保留原有换行；其中的【术语】行内可点开释义。

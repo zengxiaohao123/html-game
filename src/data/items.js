@@ -1,7 +1,7 @@
 // src/data/items.js
 // 物品数据入口。
 //
-// ⚠️ 自 v0.5 起，物品的**全部字段**以《转盘农场_物品库.xlsx》为唯一真相源，
+// ⚠️ 自 v0.5 起，物品的**全部字段**以《转盘农场_数据库.xlsx》为唯一真相源，
 // 由 tools/gen_library.py 生成到 ./generated/library.js。
 // 本文件只做"再导出 + 查询辅助"，**不要再往里手写条目**——要加物品请改表格，
 // 再到 tools/lib_meta.json 登记「编号 → id / emoji」，然后重跑生成脚本。
@@ -26,7 +26,7 @@ export const ALL_ITEM_IDS = Object.keys(ITEMS);
 
 /** LIB_STAT / POOLS / OUTPUTS / CREATURES_REF / TODO_LIST：表格统计与其它工作表的再导出 */
 /**
- * GLOSSARY = 物品库「词条字典」→ **术语释义表**（字段：term / type / meaning / notes）。
+ * GLOSSARY = 数据库「术语总览」→ **术语释义表**（字段：term / type / meaning / notes）。
  * 它承载的是术语（【粘液】【燃烧】【虚弱】【易伤】【心力交瘁】…）的逐字释义；
  * 【永恒】【唯一】等展示词条（物品 traits）**不属于术语集合**，走 TraitBadges 徽章。
  * UI 唯一入口：src/ui/TermText.js（术语行内组件）；任何地方不得自写措辞或缩写。

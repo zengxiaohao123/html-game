@@ -57,7 +57,7 @@ addItem(gs, 'terrain_ice', 2);
 const r1 = placeTerrain(gs, 0, 'terrain_ice');
 assert(r1.ok, '冰面放置成功');
 assert(gs.map.outerTiles[0].terrain === 'terrain_ice', '地块 0 变为冰面');
-assert(gs.map.outerTiles[0].terrainAmount === 10, '元素量回满 10');
+assert(gs.map.outerTiles[0].terrainAmount === 10, '地形量回满 10');
 assert(countItem(gs, 'terrain_ice') === 1, '背包冰面 -1');
 
 head('冰面滑行');
@@ -105,7 +105,7 @@ const drawn = drawFromPool('POOL-07', need);
 assert(drawn.length === need, `能抽满 ${need} 件`, drawn.length);
 const enoughPool = resolveCandidates('POOL-06', 2);   // 作物池 11 条，充足
 assert(enoughPool.placeholderUsed === false, '候选充足时不启用占位（占位权重为 0）');
-assert(PLACEHOLDER_IDS.length >= 1, '占位物品已从物品库识别', PLACEHOLDER_IDS);
+assert(PLACEHOLDER_IDS.length >= 1, '占位物品已从数据库识别', PLACEHOLDER_IDS);
 
 head('野生种子放置');
 for (const t of gs.map.outerTiles) { t.terrain = 'terrain_none'; t.contentId = null; t.contentState = {}; }

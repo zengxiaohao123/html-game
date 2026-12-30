@@ -1,7 +1,7 @@
 // src/ui/TraitBadges.js
 // **展示词条（trait，【永恒】【唯一】等）**的统一徽章渲染入口 —— 与「术语」严格分开：
 //   · 展示词条 = 物品属性静态标签（traits），显眼独立徽章 → renderTraitBadges（本文件）。
-//   · 术语 = 正文里【X】形式、可查词条字典的名词（粘液 / 虚弱…）→ 行内组件 src/ui/TermText.js，禁止用本函数。
+//   · 术语 = 正文里【X】形式、可查术语总览的名词（粘液 / 虚弱…）→ 行内组件 src/ui/TermText.js，禁止用本函数。
 // 所有详情视图（背包 / 图鉴 / 信息区 / 角色·技能·天赋 / 载具 / 生物 / 已放置内容）
 // 必须调用本函数，禁止各面板自行拼 description 或重复写徽章 DOM。
 // 备注字段 note 永不上屏；本函数只接收 traits 展示词条。
@@ -36,7 +36,7 @@ export function renderTraitBadges(parent, traits, opts = {}) {
  * 运行时状态徽章（与「展示词条」严格区分）：
  *   traits  —— 物品/生物的静态展示标签（【永恒】【唯一】等），永不随运行时变化；
  *   states  —— 实例当前的动态状态（生物的【已投喂】/【饥饿】、buff/debuff 等）。
- * 名称与含义一律取自数据层（状态名来自物品库 GLOSSARY / 状态定义 BUFFS），禁止自造词。
+ * 名称与含义一律取自数据层（状态名来自数据库 GLOSSARY / 状态定义 BUFFS），禁止自造词。
  *
  * @param {HTMLElement} parent 详情视图容器
  * @param {Array<{name:string, emoji?:string, tone?:'good'|'bad'|'neutral'}>} states

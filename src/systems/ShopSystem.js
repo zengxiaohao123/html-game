@@ -52,7 +52,7 @@ function logRef(ref) {
   return typeof ref === 'number' ? ref : tileRefKey(ref);
 }
 
-/** 魔法商店直接售卖的技能货架（沿用旧版售价；id 取自物品库现有技能条目） */
+/** 魔法商店直接售卖的技能货架（沿用旧版售价；id 取自数据库现有技能条目） */
 export const SHOP_SKILLS = [
   { id: 'skill_zongheng', price: 10 },
   { id: 'skill_link_shift', price: 20 },
@@ -60,7 +60,7 @@ export const SHOP_SKILLS = [
 
 /**
  * 地形货架（预留）：当前不上架任何地形，只保留"可出售"通路。
- * 语义拆分：value = 回收价基准（所有地形统一 TERRAIN_VALUE = 1，在物品库）；
+ * 语义拆分：value = 回收价基准（所有地形统一 TERRAIN_VALUE = 1，在数据库）；
  *           price = 购买价，各地形可不同，只在这里维护。
  * 上架时往这里加 { id, price }，并在对应 SHOP_KINDS 的 groups 里加一行
  * `{ pool: 'SHOP_TERRAIN', min, max, label: '地形' }` 即可。

@@ -306,7 +306,7 @@ getLastExpandRemap()         // 最近一次扩建的旧→新映射（只读查
 placeFenceTerrain(gs, row, col, terrainId) // 栅栏内行/列号（0 起）→ { ok, fenceIdx?, reason? }
 ```
 
-- **地形允许进栅栏**：栅栏格与外围格一样有 `terrain / terrainAmount`；`placeFenceTerrain` 校验栅栏行列范围、库存后写入地形并扣 1 个道具，广播 `GE.FENCE_TILE_UPDATED`。重复施加同种地形 = 回满元素量（与 `placeTerrain` 同口径）。
+- **地形允许进栅栏**：栅栏格与外围格一样有 `terrain / terrainAmount`；`placeFenceTerrain` 校验栅栏行列范围、库存后写入地形并扣 1 个道具，广播 `GE.FENCE_TILE_UPDATED`。重复施加同种地形 = 回满地形量（与 `placeTerrain` 同口径）。
 - **田块/设施/资源/技能：外圈 + 生效小径格**：`placeContent` 接受外圈 `tileIdx` 或栅栏 ref；栅栏 ref 仅当该格 `isPathOuter === true`（生效小径格）时可放，否则拒绝并提示「只能放在外圈地块或生效小径上」。`placeFenceTerrain` 只接受 `terrains.js` 里登记的地形 id，传入 `facility_*` / `skill_*` 一律按 `unknownTerrain` 拒绝。
 - **拖拽入口**：`MapView` 的 drop 用 `refOfXY` 统一解析目标（外圈优先，落到栅栏时得到 `{kind:'fence',row,col}`），再用 `isLegalStandRef` 判断是否可放；栅栏内地形拖拽由独立模块 `src/ui/FenceTerrainDrop.js` 在容器捕获阶段接管（只处理 `terrain_` 前缀并 `stopPropagation`），放置成功后调用 `mapView.renderFence(gs)` 局部重绘栅栏背景层。
 - **信息区**：`InfoPanel` 订阅 `GE.FENCE_TILE_UPDATED`，正在查看该栅栏格时重渲染「地块内容 / 状态」tab。
@@ -350,11 +350,11 @@ canHostEternalContent(gs, ref)             // 【永恒】内容禁止置于临�
 
 ### 2.4.4 地形图标与信息区口径（2026-11-21）
 
-- **地形图标链路**：`Assets.terrains` 必须登记全部地形 id（含 `terrain_path` 与旧别名 `path` → `🛤️`），保证 `Assets.getEmoji/getIcon` 不返回 `❓`；`HotBar._createItemIcon` 的资产组判定需依次尝试 `facilities → resources → items → terrains`，并以物品库 emoji 兜底，保证小径在背包 / 快捷栏 / 地块三态都有可见图标。
+- **地形图标链路**：`Assets.terrains` 必须登记全部地形 id（含 `terrain_path` 与旧别名 `path` → `🛤️`），保证 `Assets.getEmoji/getIcon` 不返回 `❓`；`HotBar._createItemIcon` 的资产组判定需依次尝试 `facilities → resources → items → terrains`，并以数据库 emoji 兜底，保证小径在背包 / 快捷栏 / 地块三态都有可见图标。
 - **地图地形层**：`MapView._terrainLayer` 在无 PNG 贴图时追加居中 emoji（`data-terrain-emoji`），`_terrainColor('terrain_path')` 给 `#d9c7a0`；外圈与栅栏格共用同一层实现。
 - **信息区 tab 口径**：地形信息**只在「状态」tab** 展示，地块内容 tab 不再承载地形。
-  - 地形行统一由地形定义取数：`getTerrain(tId)` 的 `name` + `description`（逐字物品库文案），外圈 `_renderStateTab` 与栅栏格 `_renderFenceStateTab` 同一口径。
-  - **禁止读储量字段**：没有储量机制的地形（如 `terrain_path`）不得拼接 `terrainAmount`——小径无元素量，绝不能显示「储量 0」。
+  - 地形行统一由地形定义取数：`getTerrain(tId)` 的 `name` + `description`（逐字数据库文案），外圈 `_renderStateTab` 与栅栏格 `_renderFenceStateTab` 同一口径。
+  - **禁止读储量字段**：没有储量机制的地形（如 `terrain_path`）不得拼接 `terrainAmount`——小径无地形量，绝不能显示「储量 0」。
   - 有地块内容（外圈或生效小径格）：内容 tab 按统一 `_renderContentHead(contentId)` 渲染图标 + 名称 + 词条徽章 + 描述；外圈与栅栏格同口径。
   - 无地块内容：外圈内容 tab 只保留基本功能选项（「前往」/「无法抵达」）；**生效小径格同样生成该 tab**（哪怕没有内容，也必须给出「前往 / 无法抵达」）；普通栅栏格不生成。
 - **内容 tab 单一渲染路径（2026-11-21）**：`_renderContentTab(tile, gs, { afterHead })` 同时服务外圈与生效小径格，操作目标一律取 `this._contentRef`（外圈数字 idx / fence ref），因此商店、魔法商店、土豆田块、鸡舍、狩猎等专属功能选项在生效小径格上与外圈完全一致。栅栏格仅额外通过 `afterHead` 插入「物品堆」区块。
@@ -462,11 +462,11 @@ getRealtimeClock() / resetRealtimeClock()  // 进程内单例 / 测试重置
 
 **放牧进食与设施开关门（2026-11-07）**：
 
-- **草食限定与每日上限**：`consumeGrassOnEnter(gs, creature, fenceCell)` 先按数据标记 `feedByGrass` 判定物种，**只有小鸡 / 成鸡会吃草，史莱姆等非草食生物直接返回 `false`、不扣任何元素量**。吃到草立即写实例字段 `lastFed = true`（【已投喂】）并 emit `GE.CREATURE_STATE_CHANGED { creatureId }`，本日内 `lastFed === true` 时不再继续吃草（每只每日至多扣 1 点 `GRASS_ELEMENTS_PER_CREATURE_PER_DAY`）；扣减直接改 `fence[].terrainAmount`，不走背包。元素量归零时地形写 `terrain_none`，并 emit `TILE_TERRAIN_CHANGED { row, col, fenceIdx }` + `FENCE_TILE_UPDATED`，MapView 只就地重绘该格地形背景，不再依赖无索引 `TILE_UPDATED` 兜底。
+- **草食限定与每日上限**：`consumeGrassOnEnter(gs, creature, fenceCell)` 先按数据标记 `feedByGrass` 判定物种，**只有小鸡 / 成鸡会吃草，史莱姆等非草食生物直接返回 `false`、不扣任何地形量**。吃到草立即写实例字段 `lastFed = true`（【已投喂】）并 emit `GE.CREATURE_STATE_CHANGED { creatureId }`，本日内 `lastFed === true` 时不再继续吃草（每只每日至多扣 1 点 `GRASS_ELEMENTS_PER_CREATURE_PER_DAY`）；扣减直接改 `fence[].terrainAmount`，不走背包。地形量归零时地形写 `terrain_none`，并 emit `TILE_TERRAIN_CHANGED { row, col, fenceIdx }` + `FENCE_TILE_UPDATED`，MapView 只就地重绘该格地形背景，不再依赖无索引 `TILE_UPDATED` 兜底。
 - **归属键（扩建安全）**：主键为设施实例稳定 uid `creature.sourceTileUid`（`ensureTileUid(tile)` 就地分配，地块对象被扩建搬运时 uid 不变）；`creatureOwnedByTile(gs,c,tile)` / `creatureOwnerTile` / `facilityOwnedCreatures` 统一走该判定，裸索引 `sourceTileIdx` 仅作旧存档回退。`spawnCreature` 写入 `sourceTileIdx` + `sourceTileUid`，狩猎等野生来源两者皆空。`CreatureSystem` 在模块加载时订阅 `MAP_EXPANDED`：若事件带 `idxMap` 则直接复用，否则按 `axis` + 扩建后 `rows/cols` 反推旧尺寸与搬运规则（最右列右移 / 最上行上移）生成映射；对生物重映射 `sourceTileIdx` 并给旧生物补 `sourceTileUid`，同时把 `fence[].creatures` 缓存统一修正为 id 数组。连续多次扩建幂等（uid 命中即跳过）。
 - **开关门**：`setFacilityDoorOpen(gs, tileIdx, open)`（仅 `DOOR_FACILITIES`：鸡舍 / 史莱姆屋）。关门对归属生物置 `housed=true`、移出 `fence[].creatures` 缓存、速度与行为状态清零；开门随机放回 `fenceInner(gs, radius)` 合法区并重建主格缓存。`stepCreatures` / `advanceCreatureRendering` / `CreatureView.paint` / `Geometry.isAlive` 全部跳过 `housed`，所以收纳生物不可见、不移动、不参与空间查询与命中；`gs.creatures` 不删，容量统计（`countByCategory`）与归属不变。门状态存于 `tile.contentState.doorOpen`（缺省视为开门）。开关门不消耗行动力、不占回合。
 - **关门期间新生成**：`spawnCreature` 末尾检查来源设施 `doorOpen === false` 时直接 `housed`（如史莱姆屋每日生成），不再落进栅栏可见区。
-- **粘液**：`onDayStart` 喷吐前检查目标格 `states` 是否已有 `type='slime'`，有则跳过（同名不叠加，一格至多 1 层）；玩家进入后由 `MovementSystem` 结算生命 -5 / 行动力 -1 并立即移除。信息区「状态」行按物品库 `GLOSSARY` 词条逐字展示含义，一次性状态不显示「持续」。
+- **粘液**：`onDayStart` 喷吐前检查目标格 `states` 是否已有 `type='slime'`，有则跳过（同名不叠加，一格至多 1 层）；玩家进入后由 `MovementSystem` 结算生命 -5 / 行动力 -1 并立即移除。信息区「状态」行按数据库 `GLOSSARY` 词条逐字展示含义，一次性状态不显示「持续」。
 - **生物类设施拆除 / 替换清理（2026-11-07）**：统一入口 `CreatureSystem.removeCreaturesOwnedByTile(gs, tile, { reason })`，**不写死设施 id**，按 `creatureOwnedByTile`（uid 优先、裸索引回退）筛出该地块实例归属的全部生物（含 `housed` 收纳中的）；先把 `fence[].creatures` 缓存统一收敛为 id 数组并剔除被删 id，再从 `gs.creatures` 删除，实例标记 `hp=0 / dead=true / housed=false`。随后按 `getCreatureDef(kind).category` 聚合发 `GE.CAPACITY_CHANGE { category, newCount, reason }`（容量条 / TopBar 实时重绘），并对每只生物发 `GE.CREATURE_DEFEATED { creature, source, noReward: true }`。**不调用 `PendingDeathQueue`、`grantKillDrops`、`onCreatureDefeated` 钩子**，因此没有金币 / 物品 / 经验，也不走击杀结算。野生生物 `sourceTileUid` 与 `sourceTileIdx` 皆空，判定为无归属，不受影响；非生物设施无归属生物，直接返回 `{ ok:false, removed:[] }`。接入点只有两个：`BuildSystem.placeContent` 的旧内容替换分支（`reason='facilityReplaced'`）与 `BuildSystem.clearContent` 清空 `contentId` 之前（`reason='facilityCleared'`）。UI 的拆除主路径是「替换」（`MapView._handleBuildTileClick` 与拖拽都走 `placeContent`），只经过一个入口，不会二次结算；若某生物已被 `PendingDeathQueue` 排入待死队列，flush 时按 `gs.creatures` 存在性判 `already-removed` 跳过，不重复发事件 / 掉落。幂等：无归属生物返回 `{ ok:false, removed:[] }`，空格拆除返回 `reason:'empty'`；渲染层 `CreatureView.paint` 每帧按 `gs.creatures` 对账，删除后 DOM 自动消失。
 
 ---
@@ -664,7 +664,7 @@ getRealtimeClock() / resetRealtimeClock()  // 进程内单例 / 测试重置
 
 > 对应设计文档 §11.2 / §14.1 / §19.5。**技能石概念已整体删除**，不再存在「买技能石 → 使用技能石 → 获得技能」的链路。
 
-- **货架来源**：`ShopSystem.SHOP_SKILLS` 提供魔法商店技能货架（`skill_zongheng` 10 金、`skill_link_shift` 20 金，沿用旧版售价）。技能 id 复用物品库现有技能条目，名称 / 图标 / 描述全部取 `ITEMS[id]`。
+- **货架来源**：`ShopSystem.SHOP_SKILLS` 提供魔法商店技能货架（`skill_zongheng` 10 金、`skill_link_shift` 20 金，沿用旧版售价）。技能 id 复用数据库现有技能条目，名称 / 图标 / 描述全部取 `ITEMS[id]`。
 - **商品槽**：魔法商店 10 格中「技能」占 2~3 格；`generateStock` 对 `pool === 'SHOP_SKILL'` 走 `drawShopSkills`，每个货位独立等权抽取，允许同一技能重复上架（同名技能允许持有多份）。`POOL-11` 已停用，不再读写。
 - **购买链路**：`ShopSystem.buy` 直接 `InventorySystem.addItem(gs, skillId, 1)`，购买成功即背包出现该技能物品，**没有二次「使用」步骤**；该货位按既有规则标记 `sold`。技能未放置前就是普通物品，可在背包 / 信息区直接放置。
 - **不可出售**：`ShopSystem.isSellable` 增加二级分类 `技能` 拦截，技能与魔导书 / 收藏品 / 载具一样不可出售。
@@ -675,7 +675,7 @@ getRealtimeClock() / resetRealtimeClock()  // 进程内单例 / 测试重置
 
 ### 2.10 地块内容二级分类拆分「田块 / 设施」（2026-11-13）
 
-> 对应设计文档 §3.5 / §9.5 / §10.1 / §11.1 / §16.1 / §19.8；数据源为《转盘农场_物品库.xlsx》「物品总表」二级分类列。
+> 对应设计文档 §3.5 / §9.5 / §10.1 / §11.1 / §16.1 / §19.8；数据源为《转盘农场_数据库.xlsx》「物品总表」二级分类列。
 
 - **分类口径**：地块内容由「设施 / 资源 / 技能」三类改为**田块 / 设施 / 资源 / 技能**四类。田块＝所有植物类田块（花田同属此类）＋野生种子；设施＝生物类设施（鸡舍、史莱姆屋）＋家、帐篷。
 - **数据生成**：`tools/gen_library.py` 机械搬运表格，不改代码逻辑；`tier2` 值随表格变为 `田块`（21 条）与 `设施`（4 条）。代码侧田块定义在 `src/data/fields/`（一田块一文件），设施与资源仍在 `src/data/facilities.js`。
@@ -684,12 +684,12 @@ getRealtimeClock() / resetRealtimeClock()  // 进程内单例 / 测试重置
 - **分类 tab**：`src/ui/CategoryBar.js` 的 `CATEGORY_TABS` 增加 `田块`，顺序为总览 → 田块 → 设施 → 资源 → 技能 → 地形 → 产物 → 道具 → 杂物。背包（9 tab）与商店售卖页共用该常量，自动同步。
 - **合成页**：`ForgePanel.TABS` 增加 `田块`（7 tab），`iconGroupOf` 与 `CodexPanel` / `InventoryPanel` 的图标分组把 `田块` 与 `设施` 一并映射到 `facilities` 资产组（`facility_*` 的图标 / emoji 仍在该组）。
 - **载具落点（2026-11-14 修正）**：`VehicleSystem.landOk` 的 `landFilter.tier2` 支持数组；VEH-010 拖拉机改为 `['田块']`——**只能去往田块**，不能去家、鸡舍、史莱姆屋、帐篷这类设施。
-- **初级肥料**：目标判定改为「物品库该地块条目的触发时点是否含【每一日开始时】」，由 `UseItemSystem.hasDailyStartTrait()` 检索词条，不再维护 `PLANT_FACILITIES` 名单；单格结算时先执行该格的黑莓压制 / 向日葵授予光环，再触发日初产出 2 次。魔导书田块统计仍按 contentId 判定；玩家可见文本（含拖拉机描述）逐字照物品库，不改写。
+- **初级肥料**：目标判定改为「数据库该地块条目的触发时点是否含【每一日开始时】」，由 `UseItemSystem.hasDailyStartTrait()` 检索词条，不再维护 `PLANT_FACILITIES` 名单；单格结算时先执行该格的黑莓压制 / 向日葵授予光环，再触发日初产出 2 次。魔导书田块统计仍按 contentId 判定；玩家可见文本（含拖拉机描述）逐字照数据库，不改写。
 - **验收**：`node tools/smoke-ui.mjs`（背包 9 tab / 售卖页 9 tab / 合成 7 tab 文案与顺序）、`node tools/smoke-v05.mjs`（拖拉机 landFilter 仅含田块、随机池拆分与唯一性断言）。
 
 ### 2.11 随机池、【唯一】与【占位】（2026-11-14）
 
-> 对应设计文档 §11.1 / §12.2 / §12.5 / §12.6 / §16.4 / §17.6；数据源为《转盘农场_物品库.xlsx》「随机池」工作表。
+> 对应设计文档 §11.1 / §12.2 / §12.5 / §12.6 / §16.4 / §17.6；数据源为《转盘农场_数据库.xlsx》「随机池」工作表。
 
 **模块分层**
 
@@ -1116,7 +1116,7 @@ friendly → （无）
 - **真实伤害必须在技能描述中明确写出**；当前 20 条技能**没有**任何真实伤害技能（`realDamage` 未在技能数据中使用）。
 - 核对结论：现有代码不存在把普通技能伤害错判成真实伤害的分支（20 条技能均未使用 `realDamage`）。
 - 文案待补：地块【粘液】是真实伤害，但 `buffs.js` 描述仍写「生命 -5」，未写明「真实伤害」。
-  该文案由物品库生成（`generated/library.js` + `check-text.mjs` 锁定），本轮不改生成物，记录待办。
+  该文案由数据库生成（`generated/library.js` + `check-text.mjs` 锁定），本轮不改生成物，记录待办。
 
 ### 9.6 【不分敌我】（未来词条）
 
@@ -1160,7 +1160,7 @@ minesNextId: 1,   // 地雷 id 自增序号（逻辑值，入日初基线）
 
 ### 10.3 新增 buff
 
-`buffs.js` 新增 `stunned`（晕眩，debuff，target `creature`）：描述逐字取自词条字典「该单位无法行动，持续对应回合数。」
+`buffs.js` 新增 `stunned`（晕眩，debuff，target `creature`）：描述逐字取自术语总览「该单位无法行动，持续对应回合数。」
 - 生效：`CreatureSystem.isCreatureStunned(c)`，`stepCreatures` 逻辑步内跳过移动（渲染插值冻结）。
 - 内部计数：`remainingTurns = 2` + `params.displayTurns = 1`，保证跨过一次回合结算后仍覆盖「下一个回合」；UI 显示 1 回合。**对外比较一律用 `displayTurns`，不得直接用 `remainingTurns` 与设计值比对。**
 
@@ -1189,11 +1189,11 @@ minesNextId: 1,   // 地雷 id 自增序号（逻辑值，入日初基线）
 | 郁金香强制拆除 | `maybeForceRemoveTulip` 读**显示值**：无《泡沫》显示值恒 ≥ 0 → 永不触发；有《泡沫》显示值=真实值 → `< -100` 触发。与结算的 `|v| > 50 → ×1.5`（读真实值）是两条独立判定 | 同上 §2 + `smoke-crop-grimoire` |
 | 史莱姆黏液 | 黏液是史莱姆**击杀掉落**（BIO-003 `drops` → `item_slime_gel`，经 `grantKillDrops` 进背包），史莱姆屋不储存黏液、拆除不结算 | 同上 §1（回归断言） |
 | 金币区间 | `GoldSystem.addGold/setGold/clampGold`，常量 `GOLD_MIN=-999999` / `GOLD_MAX=999999`；读取与读档同样夹取；事件扣款最多扣到 0，不会在负金币时反向加钱 | 同上 §3 |
-| 地形可出售 | 物品库地形 `value=1`（回收价）；`ShopSystem.SHOP_TERRAINS`（`{ id, price }`）维护购买价，当前为空；`SHOP_TERRAIN` 货架通路已预留 | 同上 §4 |
+| 地形可出售 | 数据库地形 `value=1`（回收价）；`ShopSystem.SHOP_TERRAINS`（`{ id, price }`）维护购买价，当前为空；`SHOP_TERRAIN` 货架通路已预留 | 同上 §4 |
 | 普通商店无技能 | `SHOP_KINDS.shop` 无 `SHOP_SKILL`；魔法商店保留 | 同上 §5 |
 | 初始金币 | `constants.INITIAL_GOLD = 0`；`createInitialState({ gold })` 仅测试覆盖 | 同上 §6 |
 
-**旧存档兼容**：地形原本就有 `value`（物品库）与 `price`（商店池）两个字段，无需迁移；旧档 `player.gold` 若越界，`migrateGS` 会夹取到新区间。原有负价值郁金香物品的 `value` 不改写（只有拥有《泡沫》才可能产生负值物品）。
+**旧存档兼容**：地形原本就有 `value`（数据库）与 `price`（商店池）两个字段，无需迁移；旧档 `player.gold` 若越界，`migrateGS` 会夹取到新区间。原有负价值郁金香物品的 `value` 不改写（只有拥有《泡沫》才可能产生负值物品）。
 
 ### 10.8 产出漏斗与储存类（2026-11-25）
 

@@ -11,7 +11,7 @@
 import { ITEMS } from '../data/items.js';
 
 export const Assets = {
-  // ── 设施（16 种，对齐物品库 FAC-001 ~ FAC-016）──
+  // ── 设施（16 种，对齐数据库 FAC-001 ~ FAC-016）──
   facilities: {
     facility_home: '🏠',
     facility_tent: '⛺',
@@ -41,7 +41,7 @@ export const Assets = {
     resource_magic_shop: '🔮',
   },
 
-  // ── 地形（键与物品库 terrain_* 一致；后 5 个为旧 id 别名，兼容旧存档）──
+  // ── 地形（键与数据库 terrain_* 一致；后 5 个为旧 id 别名，兼容旧存档）──
   terrains: {
     terrain_none: '⬜',
     terrain_grass: '🟩',
@@ -155,7 +155,7 @@ export const Assets = {
     const g = Assets[group];
     const hit = g ? g[id] : null;
     if (hit) return hit;
-    // 物品库自带 emoji 兜底：新增田块 / 物品无需同步维护本表（地图、背包、快捷栏共用）
+    // 数据库自带 emoji 兜底：新增田块 / 物品无需同步维护本表（地图、背包、快捷栏共用）
     return ITEMS[id]?.emoji || '❓';
   },
 

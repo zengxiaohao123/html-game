@@ -125,9 +125,14 @@ function bounceFence(gs, p) {
 
 function hitPea(gs, p, target, deaths) {
   const src = p.sourceRef;
+  const attackCode = {
+    pea: 'ATK-F-001', fire_pea: 'ATK-F-002', ice_pea: 'ATK-F-003',
+    thunder_pea: 'ATK-F-004', giant_pea: 'ATK-F-005',
+  }[p.type] || 'ATK-F-001';
   const res = CombatSystem.applyElementalDamageToCreature(gs, target, p.damage, p.element, {
     source: 'pea_projectile',
     sourceRef: src,
+    attackCode,
   });
   if (p.variant === 'fire') {
     CombatSystem.applyBuff({ buffId: 'burn', target, duration: 3, params: { layers: 3 } });
@@ -162,6 +167,7 @@ function hitCabbage(gs, p, target, deaths) {
   const res = CombatSystem.applyElementalDamageToCreature(gs, target, p.damage, 'grass', {
     source: 'cabbage_projectile',
     sourceRef: p.sourceRef,
+    attackCode: 'ATK-F-006',
   });
   if (hasBook(gs, 'grimoire_peel_layers')) applyPeelStacks(gs, target);
   if (hasBook(gs, 'grimoire_lucky_cabbage')) {
@@ -247,7 +253,7 @@ export function explodeAt(gs, opts = {}) {
   const deaths = new PendingDeathQueue(gs);
   let maxApplied = 0;
   for (const c of affected) {
-    const res = CombatSystem.applyElementalDamageToCreature(gs, c, damage, element, { source, sourceRef });
+    const res = CombatSystem.applyElementalDamageToCreature(gs, c, damage, element, { source, sourceRef, attackCode: 'ATK-F-008' });
     if (!res?.immune && res?.hpDamage > maxApplied) maxApplied = res.hpDamage;
     if (c.hp <= 0) deaths.markDead(c);
   }

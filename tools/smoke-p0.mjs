@@ -424,7 +424,7 @@ head('鸡舍饲料投放/取回：depositHenhouseFeed / withdrawHenhouseFeed');
   assert(!CreatureSystem.withdrawHenhouseFeed(gs, 1, 'item_wheat', 1).ok, '储存为空不可再取回');
 }
 
-head('史莱姆 7 变体：属性免疫与数值逐项核对物品库 05 表');
+head('史莱姆 7 变体：属性免疫与数值逐项核对数据库 05 表');
 {
   // 05 表 BIO-004~BIO-010：hp 40 / atk 10 / spd 2，免疫自身属性元素
   const expect = {

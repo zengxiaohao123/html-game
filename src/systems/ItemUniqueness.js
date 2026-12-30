@@ -16,7 +16,7 @@ import { contentEntries, refsEqual } from '../core/TileAccess.js';
 
 /**
  * 是否带【唯一】。
- * 判定依据来自物品库：显性词条含【唯一】，或叠放规则里写明"自带【唯一】"。
+ * 判定依据来自数据库：显性词条含【唯一】，或叠放规则里写明"自带【唯一】"。
  * 占位物品写的是"无【唯一】"，不能误判。
  */
 export function isUniqueItem(itemId) {
@@ -27,7 +27,7 @@ export function isUniqueItem(itemId) {
   return /【唯一】/.test(rule) && !/无【唯一】/.test(rule);
 }
 
-/** 是否占位物品（物品库 hiddenTags / 备注里的「占位」） */
+/** 是否占位物品（数据库 hiddenTags / 备注里的「占位」） */
 export function isPlaceholderItem(itemId) {
   const it = ITEMS[itemId];
   if (!it) return false;

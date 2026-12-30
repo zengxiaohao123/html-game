@@ -73,13 +73,13 @@ const STATE_META = {
 /** 生物分类显示名 */
 const CATEGORY_NAMES = { friendly: '友善', danger: '危险', extreme: '高危' };
 
-/** 物品库词条（GLOSSARY）按 term 精确查找：状态名称/含义的唯一来源，禁止自造词 */
+/** 数据库词条（GLOSSARY）按 term 精确查找：状态名称/含义的唯一来源，禁止自造词 */
 const glossaryOf = (term) => GLOSSARY.find((g) => g && g.term === term) || null;
 
-/** 状态含义：优先词条字典逐字原文（术语释义），取不到才退回 BUFFS 文案 */
+/** 状态含义：优先术语总览逐字原文（术语释义），取不到才退回 BUFFS 文案 */
 const stateMeaning = (name, fallback) => glossaryOf(name)?.meaning || fallback || '';
 
-/** 术语名加【】：只有词条字典能查到的名词才加方头括号，避免给非术语乱加 */
+/** 术语名加【】：只有术语总览能查到的名词才加方头括号，避免给非术语乱加 */
 const termLabel = (name) => (glossaryOf(name) ? `【${name}】` : name);
 
 
@@ -88,7 +88,7 @@ const termLabel = (name) => (glossaryOf(name) ? `【${name}】` : name);
  *   · 投喂状态：lastFed —— 【每一日结束时】判定、【每一日开始时】统一转【饥饿】；日内吃草即时转为【已投喂】
  *       true → 【已投喂】；false → 【饥饿】；undefined（非投喂型生物）→ 不展示
  *   · buff / debuff：实例 activeBuffs（数据驱动，不做任何白名单过滤；
- *       燃烧 / 粘液 / 蓄力 / 虚弱 / 易伤等全部列出，名称与含义取自 BUFFS + 词条字典）
+ *       燃烧 / 粘液 / 蓄力 / 虚弱 / 易伤等全部列出，名称与含义取自 BUFFS + 术语总览）
  *   · 强度 / 剩余回合按实例字段显示（strength、remainingTurns）
  */
 function getCreatureStates(c) {
@@ -488,7 +488,7 @@ export class InfoPanel {
       const sk = SKILLS[contentId];
       iconNode = iconEl('ui', contentId, { def: sk, fallback: sk?.emoji || '⚡', size: '32px' });
       name = sk?.name || contentId;
-      // 描述逐字来自物品库（SKILLS 已引用 ITEMS），按数据里的 \n 分行
+      // 描述逐字来自数据库（SKILLS 已引用 ITEMS），按数据里的 \n 分行
       descriptions = sk?.description
         ? String(sk.description).split('\n').filter(Boolean)
         : ['（词条未配置）'];
@@ -500,7 +500,7 @@ export class InfoPanel {
         fallback: def?.emoji || Assets.getEmoji(group, contentId),
       });
       name = (def && def.name) || contentId;
-      // §16.4 词条描述以物品库为准：回退 def.description（facilities.js 按物品库生成）
+      // §16.4 词条描述以数据库为准：回退 def.description（facilities.js 按数据库生成）
       descriptions = (def && def.description)
         ? String(def.description).split('\n').filter(Boolean)
         : ['（词条未配置）'];
@@ -741,7 +741,7 @@ export class InfoPanel {
       }
 
       // 🎲 事件点（RES-001）：踏上即触发，此处仅显示今日状态
-      // 【受祝福时】显示今日此事件具体内容（物品库原文口径）——
+      // 【受祝福时】显示今日此事件具体内容（数据库原文口径）——
       // 该信息只出现在信息区「地块内容」，不再发屏幕中间的冒泡提醒。
       if (contentId === 'resource_event') {
         const done = !!(tile.dailyFlags && tile.dailyFlags['resource_event_onEnter']);
@@ -1136,7 +1136,7 @@ export class InfoPanel {
     const states = (tile.states || []).slice();
     for (const s of states) {
       const meta = STATE_META[s.type] || { emoji: '❓', name: s.type };
-      // 名称与含义一律来自物品库「词条字典」；一次性的状态（如粘液）不显示「持续」
+      // 名称与含义一律来自数据库「术语总览」；一次性的状态（如粘液）不显示「持续」
       const term = glossaryOf(meta.name);
       const descText = term?.meaning ? `：${term.meaning}` : '';
       const remainText = (s.remainingDays !== undefined && s.remainingDays !== null)
@@ -1580,7 +1580,7 @@ export class InfoPanel {
   // ════════════════════════════════════════════════════════════
   // 栅栏内地块 —— 状态 tab（地形（含"无地形"））
   //   描述一律取地形定义（与外圈状态 tab 同一口径），不读储量字段：
-  //   小径等无元素量的地形没有储量机制，不能拼出「储量 0」。
+  //   小径等无地形量的地形没有储量机制，不能拼出「储量 0」。
   // ════════════════════════════════════════════════════════════
   _renderFenceStateTab(cell, gs) {
     const tId = normTerrain(cell.terrain);
@@ -1733,7 +1733,7 @@ export class InfoPanel {
         createEl('span', { class: ['stat-value'], text: value, parent: row });
       }
     } else if (this.creatureSubTab === 'skills') {
-      // 技能：名称 + 描述，文案逐字取自物种数据（数据源为物品库「生物（参考）」，不做改写）。
+      // 技能：名称 + 描述，文案逐字取自物种数据（数据源为数据库「生物（参考）」，不做改写）。
       // 需投喂类生物（小鸡 / 鸡）没有技能，改为一段面向玩家的养护 / 产出说明。
       const skills = def.skills || [];
       if (def.careDescription) {
@@ -1765,7 +1765,7 @@ export class InfoPanel {
             text: `【${s.name}】`,
             parent: block,
           });
-          // 描述里的【术语】与全站同一套行内术语组件（可点开词条字典原文）
+          // 描述里的【术语】与全站同一套行内术语组件（可点开术语总览原文）
           renderTermText(block, s.description, { tag: 'div', style: { fontSize: '13px', color: '#5a4a38', lineHeight: '1.6' } });
         }
       }

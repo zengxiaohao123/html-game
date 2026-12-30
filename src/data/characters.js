@@ -155,7 +155,7 @@ export const SKILLS = {
     targetSide: 'enemy',
     extraEffect: {
       type: 'pioneer_multiplier',
-      perConsumeMultiplier: 0.7,   // 每消耗 1 块有地形的地块，本次攻击倍率 +70%（物品库 SKL-A-003）
+      perConsumeMultiplier: 0.7,   // 每消耗 1 块有地形的地块，本次攻击倍率 +70%（数据库 SKL-A-003）
       consumeCount: 2,             // 攻击前随机消耗 2 块有地形的地块（变为无地形）
     },
     description: ITEMS.skill_yumo_pioneer.description,
@@ -204,7 +204,7 @@ export const SKILLS = {
       type: 'apply_buff',
       buffId: 'burn',
       duration: 5,
-      enterOnly: true,             // 【进入时】施加燃烧（物品库 SKL-A-006）
+      enterOnly: true,             // 【进入时】施加燃烧（数据库 SKL-A-006）
       onBlessedDoubleBurn: true,   // 【受祝福时】随机 1 名正处于燃烧状态的敌人，其燃烧剩余回合翻倍
     },
     description: ITEMS.skill_xiayang_ignite.description,

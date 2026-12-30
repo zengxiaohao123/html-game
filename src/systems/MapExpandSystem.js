@@ -1,10 +1,10 @@
 // src/systems/MapExpandSystem.js
 // 农场扩建（道具 ITM-BK-003 / ITM-BK-004）——设计文档 v0.5 §2.1.1
 //
-// 物品库描述（玩家可见，逐字）：
+// 数据库描述（玩家可见，逐字）：
 //   农场扩建I型：农场的长度增加1格
 //   农场扩建II型：农场的宽度增加1格
-// 物品库备注（内部规则，不展示）：
+// 数据库备注（内部规则，不展示）：
 //   I 型：长度 = 列数 +1。先把最右侧 1 列向右移动 1 格距离，再在原来的最右 1 列
 //         （现在已空）新增外圈和栅栏内地块。若角色恰好在被移动的地块上，角色跟随移动
 //         （本次移动不视为真正的移动，不触发任何效果/技能结算）。
@@ -78,7 +78,7 @@ function createOuterTile(idx) {
   return {
     idx,
     terrain: terrainId,
-    terrainAmount: getTerrain(terrainId).elementAmount,
+    terrainAmount: getTerrain(terrainId).terrainAmount,
     contentId: null,
     states: [],
     dailyFlags: {},
@@ -92,7 +92,7 @@ function createFenceTile(row, col) {
     row,
     col,
     terrain: terrainId,
-    terrainAmount: getTerrain(terrainId).elementAmount,
+    terrainAmount: getTerrain(terrainId).terrainAmount,
     creatures: [],
     items: [],
     contentId: null,

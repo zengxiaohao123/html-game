@@ -1,7 +1,7 @@
 // 冒烟：放养生物每日草消耗上限 + 鸡舍/史莱姆屋开门/关门
 //
 // 覆盖：
-//   1) 每只生物每日至多消耗 1 草元素量，达成后当天不再消耗；多只各算各的
+//   1) 每只生物每日至多消耗 1 草地形量，达成后当天不再消耗；多只各算各的
 //   2) 已投喂 / 饥饿 状态随消耗正确结算
 //   3) 关门：归属生物 housed（不可见 / 不移动）、仍占容量、仍可查询
 //   4) 开门：归属生物全部落在栅栏圆心合法区内、恢复渲染与移动
@@ -56,7 +56,7 @@ function mkHenhouseState(facilityId = 'facility_henhouse') {
 }
 
 // ════════════════════════════════════════════════════════════
-console.log('═══ 1. 每日草消耗：至多 1 元素量，达成即止 ═══');
+console.log('═══ 1. 每日草消耗：至多 1 地形量，达成即止 ═══');
 const gs1 = mkHenhouseState();
 const cell1 = gs1.map.fence[0];
 gs1.capacity.friendly = 4;
@@ -64,25 +64,25 @@ gs1.capacity.friendly = 4;
 const chick = spawnCreature(gs1, 'chick', { facilityId: 'facility_henhouse', sourceTileIdx: 0 });
 const chicken = spawnCreature(gs1, 'chicken', { facilityId: 'facility_henhouse', sourceTileIdx: 0 });
 
-check(consumeGrassOnEnter(gs1, chick, cell1) === true, '小鸡首次经过草地 → 消耗 1 元素量');
-check(cell1.terrainAmount === 9, `草地元素量 10 → 9（实际 ${cell1.terrainAmount}）`);
+check(consumeGrassOnEnter(gs1, chick, cell1) === true, '小鸡首次经过草地 → 消耗 1 地形量');
+check(cell1.terrainAmount === 9, `草地地形量 10 → 9（实际 ${cell1.terrainAmount}）`);
 check(chick.lastFed === true, '小鸡吃到草后立即变为【已投喂】');
 
 check(consumeGrassOnEnter(gs1, chick, cell1) === false, '小鸡当天第二次经过草地 → 不再消耗');
-check(cell1.terrainAmount === 9, `已达成，元素量保持 9（实际 ${cell1.terrainAmount}）`);
+check(cell1.terrainAmount === 9, `已达成，地形量保持 9（实际 ${cell1.terrainAmount}）`);
 
-check(consumeGrassOnEnter(gs1, chicken, cell1) === true, '另一只鸡独立计算 → 消耗 1 元素量');
-check(cell1.terrainAmount === 8, `元素量 9 → 8（实际 ${cell1.terrainAmount}）`);
+check(consumeGrassOnEnter(gs1, chicken, cell1) === true, '另一只鸡独立计算 → 消耗 1 地形量');
+check(cell1.terrainAmount === 8, `地形量 9 → 8（实际 ${cell1.terrainAmount}）`);
 check(consumeGrassOnEnter(gs1, chicken, cell1) === false, '同一只鸡当天第二次 → 不再消耗');
 check(cell1.terrainAmount === 8, `保持 8（实际 ${cell1.terrainAmount}）`);
 
 gs1.day += 1;
 onDayStart(gs1); // 【每一日开始时】全部转【饥饿】
 check(chick.lastFed === false && chicken.lastFed === false, '【每一日开始时】需要投喂的生物全部转【饥饿】');
-check(consumeGrassOnEnter(gs1, chick, cell1) === true, '次日的【饥饿】状态可再吃 1 元素量');
-check(cell1.terrainAmount === 7, `元素量 8 → 7（实际 ${cell1.terrainAmount}）`);
-check(consumeGrassOnEnter(gs1, chicken, cell1) === true, '另一只鸡次日也可再吃 1 元素量');
-check(cell1.terrainAmount === 6, `元素量 7 → 6（实际 ${cell1.terrainAmount}）`);
+check(consumeGrassOnEnter(gs1, chick, cell1) === true, '次日的【饥饿】状态可再吃 1 地形量');
+check(cell1.terrainAmount === 7, `地形量 8 → 7（实际 ${cell1.terrainAmount}）`);
+check(consumeGrassOnEnter(gs1, chicken, cell1) === true, '另一只鸡次日也可再吃 1 地形量');
+check(cell1.terrainAmount === 6, `地形量 7 → 6（实际 ${cell1.terrainAmount}）`);
 check(chick.lastFed === true && chicken.lastFed === true, '两只都转为【已投喂】');
 
 console.log('\n═══ 1b. 草耗尽 → 带索引的地形变化事件（UI 实时更新） ═══');
@@ -94,7 +94,7 @@ EventBus.on(GE.TILE_TERRAIN_CHANGED, (payload) => terrainEvents.push(payload));
 let fenceUpdatedEvents = 0;
 EventBus.on(GE.FENCE_TILE_UPDATED, () => { fenceUpdatedEvents++; });
 const depleted = consumeGrassOnEnter(gsEvent, eater, gsEvent.map.fence[0]);
-check(depleted === true, '最后 1 元素量被消耗');
+check(depleted === true, '最后 1 地形量被消耗');
 check(gsEvent.map.fence[0].terrain === 'terrain_none', '地块地形变为空地形 terrain_none');
 check(terrainEvents.length === 1, `发出 1 次 TILE_TERRAIN_CHANGED（实际 ${terrainEvents.length}）`);
 check(terrainEvents[0]?.fenceIdx === 0 && terrainEvents[0]?.row === 0 && terrainEvents[0]?.col === 0,
@@ -111,7 +111,7 @@ check(hungry.lastFed === false, '没吃到草且鸡舍无储存的小鸡 → 保
 check(hungry.mood === -1, `饥饿心情 -1（实际 ${hungry.mood}）`);
 const amountBeforeFedCheck = cell1.terrainAmount;
 check(consumeGrassOnEnter(gs1, chick, cell1) === false, '【已投喂】状态下本日内不再吃草');
-check(cell1.terrainAmount === amountBeforeFedCheck, `元素量保持 ${amountBeforeFedCheck}`);
+check(cell1.terrainAmount === amountBeforeFedCheck, `地形量保持 ${amountBeforeFedCheck}`);
 
 // ════════════════════════════════════════════════════════════
 console.log('\n═══ 3. 鸡舍关门 ═══');
@@ -190,13 +190,13 @@ const notDoor = setFacilityDoorOpen(gs4, 1, false);
 check(notDoor.ok === false && notDoor.reason === 'notDoorFacility', '麦田等设施不参与开关门');
 
 // ════════════════════════════════════════════════════════════
-console.log('\n═══ 7. 史莱姆不吃草（仅草食生物可消耗草元素量） ═══');
+console.log('\n═══ 7. 史莱姆不吃草（仅草食生物可消耗草地形量） ═══');
 const gsSlimeGrass = mkHenhouseState();
 const slimeEater = spawnCreature(gsSlimeGrass, 'slime_water', { facilityId: 'facility_slimehouse', sourceTileIdx: 0 });
 const grassCell = gsSlimeGrass.map.fence[0];
 const amount0 = grassCell.terrainAmount;
 check(consumeGrassOnEnter(gsSlimeGrass, slimeEater, grassCell) === false, '史莱姆经过草地不消耗草');
-check(grassCell.terrainAmount === amount0, `草元素量保持 ${amount0}`);
+check(grassCell.terrainAmount === amount0, `草地形量保持 ${amount0}`);
 check(slimeEater.lastFed !== true, '史莱姆不会被标记为已投喂');
 
 // ════════════════════════════════════════════════════════════
@@ -280,8 +280,8 @@ check(gsMucusMove.player.hp === hpBefore - 5, `生命 -5（${hpBefore} → ${gsM
 check(gsMucusMove.player.stamina === staminaBefore - 1, `行动力 -1（${staminaBefore} → ${gsMucusMove.player.stamina}）`);
 
 const mucusTerm = GLOSSARY.find(g => g && g.term === '粘液');
-check(!!mucusTerm?.meaning, '物品库「词条字典」存在粘液描述');
-check(BUFFS.slime.description === mucusTerm?.meaning, '粘液描述与物品库逐字一致');
+check(!!mucusTerm?.meaning, '数据库「术语总览」存在粘液描述');
+check(BUFFS.slime.description === mucusTerm?.meaning, '粘液描述与数据库逐字一致');
 
 // ════════════════════════════════════════════════════════════
 console.log('\n═══ 10. 生物设施拆除：归属生物全部死亡移除、无掉落、容量实时下降 ═══');

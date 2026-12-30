@@ -21,7 +21,7 @@ const bad = (m) => { HARD.push(m); console.log('  \x1b[31m✗\x1b[0m ' + m); };
 const head = (m) => console.log('\n\x1b[36m' + m + '\x1b[0m');
 
 // ────────────────────────────────────────────── 1. 生成物自身
-head('1. 物品库生成物');
+head('1. 数据库生成物');
 const ids = Object.keys(ITEMS);
 console.log(`  条目 ${ids.length} 条（LIB_STAT.total = ${LIB_STAT.total}）`);
 if (ids.length !== LIB_STAT.total) bad(`条目数 ${ids.length} 与 LIB_STAT.total ${LIB_STAT.total} 不一致`);
@@ -97,7 +97,7 @@ for (const o of OUTPUTS) {
 ok('产出表引用检查完成');
 
 // ────────────────────────────────────────────── 5. 代码侧数据覆盖
-head('5. 代码侧数据表覆盖（对照物品库）');
+head('5. 代码侧数据表覆盖（对照数据库）');
 async function tryImport(path) {
   try { return await import(path); } catch (e) { bad(`import ${path} 失败：${e.message}`); return null; }
 }
@@ -133,7 +133,7 @@ if (facMod?.ALL_FACILITIES) {
 if (resMod?.ALL_RESOURCE_IDS) coverage('资源', libResources, new Set(resMod.ALL_RESOURCE_IDS));
 if (terMod?.ALL_TERRAIN_IDS) coverage('地形', libTerrains, new Set(terMod.ALL_TERRAIN_IDS));
 if (vehMod?.ALL_VEHICLE_IDS) {
-  // vehicles.js 用 vehicle_* 前缀，物品库用 item_*；按去掉前缀的语义名对齐
+  // vehicles.js 用 vehicle_* 前缀，数据库用 item_*；按去掉前缀的语义名对齐
   const codeIds = new Set([...vehMod.ALL_VEHICLE_IDS].map((v) => 'item_' + v.replace(/^vehicle_/, '')));
   coverage('载具', libVehicles, codeIds);
 }
@@ -170,8 +170,8 @@ if (shopMod?.SHOP_SKILLS) {
   if (!missing) ok(`商店技能货架 ${shopMod.SHOP_SKILLS.length} 条均可解析`);
 }
 
-// ────────────────────────────────────────────── 6. 词条字典 vs Hook
-head('6. 词条字典 vs HookDispatcher');
+// ────────────────────────────────────────────── 6. 术语总览 vs Hook
+head('6. 术语总览 vs HookDispatcher');
 // 词条（中文）→ hook 类型（英文）的显式对照；新增触发时点时两边都要加
 const TERM_TO_HOOK = {
   经过时: 'onPass',
@@ -204,7 +204,7 @@ try {
     const hook = TERM_TO_HOOK[term];
     if (hook && !known.has(hook)) missing.push(`${term} → ${hook}`);
   }
-  console.log(`  词条字典触发时点 ${triggerTerms.length} 个，代码 HOOK_TYPES ${known.size} 个`);
+  console.log(`  术语总览触发时点 ${triggerTerms.length} 个，代码 HOOK_TYPES ${known.size} 个`);
   if (missing.length) warn(`缺 ${missing.length} 个 hook 类型：${missing.join('、')}`);
   else ok('触发时点均有对应 hook');
 } catch (e) {

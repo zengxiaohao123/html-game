@@ -2,7 +2,7 @@
 // 术语（term）行内展示组件 —— 唯一的术语渲染入口。
 //
 // 三层概念（设计文档 §15.0）：
-//   · 术语（term）：玩家可见正文里以【X】出现、在「词条字典」（GLOSSARY）能查到释义的名词，
+//   · 术语（term）：玩家可见正文里以【X】出现、在「术语总览」（GLOSSARY）能查到释义的名词，
 //     如【粘液】【燃烧】【虚弱】【易伤】【心力交瘁】。行内呈现：保留【】、颜色区别于正文、
 //     无底色 / 边框 / 图标 / 胶囊，点击在词附近浮出释义浮层（fixed 定位 + 视口边界翻转）。
 //   · buff / debuff：作用在角色 / 生物 / 地块上的状态实体，与术语是不同维度的归纳，
@@ -10,7 +10,7 @@
 //   · 展示词条（traits）：物品属性徽章（【永恒】【唯一】），走 TraitBadges.js，
 //     **不属于术语**，两套组件、两套视觉，严禁复用本组件。
 //
-// 释义一律逐字取自 GLOSSARY（src/data/generated/library.js ← 物品库「词条字典」），
+// 释义一律逐字取自 GLOSSARY（src/data/generated/library.js ← 数据库「术语总览」），
 // 任何地方都不得自写措辞或缩写。
 
 import { createEl, clearChildren } from './dom.js';
@@ -19,7 +19,7 @@ import { GLOSSARY } from '../data/items.js';
 /** 展示词条类型：属于物品属性，不是术语，不参与术语行内化 */
 const TRAIT_GLOSSARY_TYPE = '展示标签';
 
-/** 术语名 → 词条字典条目（排除展示词条） */
+/** 术语名 → 术语总览条目（排除展示词条） */
 const TERM_INDEX = new Map(
   (GLOSSARY || [])
     .filter((g) => g && g.term && g.type !== TRAIT_GLOSSARY_TYPE)
@@ -47,7 +47,7 @@ const TERM_RE = /【([^】]+)】/g;
 
 /**
  * 把文本渲染为「普通正文 + 行内术语」。换行、缩进、列表符号原样保留（white-space: pre-line）。
- * 只有词条字典里能查到的【X】会变成术语；查不到的【X】（如技能名【粘液喷吐】）保持纯文本。
+ * 只有术语总览里能查到的【X】会变成术语；查不到的【X】（如技能名【粘液喷吐】）保持纯文本。
  *
  * @param {HTMLElement} parent 容器
  * @param {string} text 文本
@@ -160,7 +160,7 @@ export function showTermPopover(anchorEl, termName, entry) {
     text: `【${e.term}】`,
     parent: pop,
   });
-  // 释义逐字取自词条字典（不使用 notes 备注字段）
+  // 释义逐字取自术语总览（不使用 notes 备注字段）
   createEl('div', {
     style: { whiteSpace: 'pre-line' },
     text: e.meaning || '',

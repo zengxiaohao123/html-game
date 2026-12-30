@@ -148,14 +148,14 @@ export function placeTerrain(gs, refOrIdx, terrainId) {
     return { ok: false, reason: 'noItem' };
   }
 
-  // 同种地形重复施加：地形不变、元素量回满（等价于用新的替换旧的）
+  // 同种地形重复施加：地形不变、地形量回满（等价于用新的替换旧的）
   tile.terrain = terrainId;
-  tile.terrainAmount = terrain.elementAmount;
+  tile.terrainAmount = terrain.terrainAmount;
   InventorySystem.removeItem(gs, terrainId, 1);
 
   EventBus.emit(GE.TILE_TERRAIN_CHANGED, { ...tilePayload(gs, ref) });
-  EventBus.emit(GE.TOAST_SHOW, { text: `🧱 地形变为 ${terrain.name}（元素量 ${terrain.elementAmount}）`, duration: 1600 });
-  // 地形变化可能让某条小径连通 / 断开（用户裁定 23：小径本身无元素量，不会自行耗尽）
+  EventBus.emit(GE.TOAST_SHOW, { text: `🧱 地形变为 ${terrain.name}（地形量 ${terrain.terrainAmount}）`, duration: 1600 });
+  // 地形变化可能让某条小径连通 / 断开（用户裁定 23：小径本身无地形量，不会自行耗尽）
   recomputePathEffect(gs, { reason: 'terrain' });
   devLog.info('[Build] placeTerrain tile', ref, '→', terrainId, isFence ? '(fence)' : '');
   return { ok: true };
@@ -187,14 +187,14 @@ export function placeFenceTerrain(gs, row, col, terrainId) {
     return { ok: false, reason: 'noItem' };
   }
 
-  // 同种地形重复施加：地形不变、元素量回满（与外圈同口径）
+  // 同种地形重复施加：地形不变、地形量回满（与外圈同口径）
   cell.terrain = terrainId;
-  cell.terrainAmount = terrain.elementAmount;
+  cell.terrainAmount = terrain.terrainAmount;
   InventorySystem.removeItem(gs, terrainId, 1);
 
   EventBus.emit(GE.TILE_TERRAIN_CHANGED, { row, col, fenceIdx });
   EventBus.emit(GE.FENCE_TILE_UPDATED, { row, col, fenceIdx });
-  EventBus.emit(GE.TOAST_SHOW, { text: `🧱 地形变为 ${terrain.name}（元素量 ${terrain.elementAmount}）`, duration: 1600 });
+  EventBus.emit(GE.TOAST_SHOW, { text: `🧱 地形变为 ${terrain.name}（地形量 ${terrain.terrainAmount}）`, duration: 1600 });
   recomputePathEffect(gs, { reason: 'terrain' });
   devLog.info('[Build] placeFenceTerrain fence', row, col, '→', terrainId);
   return { ok: true, fenceIdx };

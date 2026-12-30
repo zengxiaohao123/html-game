@@ -230,7 +230,7 @@ export class GameDirector {
     syncTalentVehicles(this.gs);
 
     // 6. 初始背包物品（让玩家有东西可选来建造）
-    // A-13：skill_heart_force 为未知物品（物品库/设计文档均无此条目）—— 移除
+    // A-13：skill_heart_force 为未知物品（数据库/设计文档均无此条目）—— 移除
     const INITIAL_ITEMS = [
       { id: 'facility_tent',       qty: 2 },
       { id: 'facility_rice',       qty: 2 },

@@ -32,7 +32,7 @@ export const WheatField = defineField({
       if (total > 0) devLog.info('[wheat] 每日 +', total, '小麦');
     }, this);
 
-    // 祝福即时触发一次（草地不加成，按物品库文案固定 ×3）
+    // 祝福即时触发一次（草地不加成，按数据库文案固定 ×3）
     registerSelfHook('onBlessed', this, ({ gs }, ref) => {
       const qty = produce(gs, { ref, itemId: 'item_wheat', qty: 3 });
       toast(`🌾 祝福 +${qty} 小麦`, 2000);

@@ -30,8 +30,8 @@ import { preDailyStart } from './FieldAuraSystem.js';
 
 /**
  * 该田块是否具有【每一日开始时】特性。
- * 判定依据是物品库词条（triggers 里的「每一日开始时」），不维护硬编码名单 ——
- * 以后新增/删改田块只要物品库描述带这个触发时点，初级肥料自动适用。
+ * 判定依据是数据库词条（triggers 里的「每一日开始时」），不维护硬编码名单 ——
+ * 以后新增/删改田块只要数据库描述带这个触发时点，初级肥料自动适用。
  */
 export function hasDailyStartTrait(contentId) {
   if (!contentId) return false;
@@ -135,7 +135,7 @@ export function useItem(gs, itemId, opts = {}) {
     case 'facility_trigger_twice': {
       const targetRef = opts.tileRef ?? opts.tileIdx;
       const tile = getTile(gs, targetRef);
-      // 无效目标也照常消耗（物品库备注：无效时不返还已消耗的道具）
+      // 无效目标也照常消耗（数据库备注：无效时不返还已消耗的道具）
       if (!tile || !hasDailyStartTrait(tile.contentId)) {
         EventBus.emit(GE.TOAST_SHOW, { text: '🧪 这里不是可施肥的田块（道具已消耗）', duration: 1800 });
         break;
@@ -184,7 +184,7 @@ export function useItem(gs, itemId, opts = {}) {
         EventBus.emit(GE.TOAST_SHOW, { text: '🚫 无法扩建地图', duration: 1600 });
         return result;
       }
-      // 玩家可见文本严格照抄物品库描述
+      // 玩家可见文本严格照抄数据库描述
       EventBus.emit(GE.TOAST_SHOW, {
         text: axis === EXPAND_AXIS.LENGTH ? '📏 农场的长度增加1格' : '📐 农场的宽度增加1格',
         duration: 1800,

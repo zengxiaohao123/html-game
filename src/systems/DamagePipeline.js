@@ -257,15 +257,19 @@ export function resolveDamage(opts = {}) {
     ? Math.max(0, (100 - getResistance(defender, element, defenderBuffs)) / 100)
     : 1;
   const damageBonusMul = 1 + getDamageBonus(attacker, attackerBuffs);
-  const finalMul = multiplyFinalBonuses(getFinalDamageBonuses(attacker, attackerBuffs));
   const realBonusMul = realDamage ? 1 + getRealDamageBonus(attacker, attackerBuffs) : 1;
   const reductionMul = (!realDamage && includeReduction)
     ? Math.max(0, 1 - getDamageReduction(defender, defenderBuffs))
     : 1;
+  // 最终伤害加成：独立乘区，尽可能最后加入（Q6：高贵、不可稀释）
+  const finalMul = multiplyFinalBonuses(getFinalDamageBonuses(attacker, attackerBuffs));
 
+  // 乘区顺序（2026-12-30 裁定）：
+  // 攻击力 → 元素加成 → 抗性 → 伤害加成 → 暴击 → 易伤 → 真实加成 → 减伤 → 最终伤害加成（最后）
   const beforeShield = Math.max(0, Math.floor(
-    dmg * elementMul * resistMul * damageBonusMul * finalMul
-      * num(critMultiplier, 1) * num(vulnerableMultiplier, 1) * realBonusMul * reductionMul,
+    dmg * elementMul * resistMul * damageBonusMul
+      * num(critMultiplier, 1) * num(vulnerableMultiplier, 1) * realBonusMul * reductionMul
+      * finalMul,
   ));
 
   return {

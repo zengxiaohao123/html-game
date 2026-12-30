@@ -13,7 +13,7 @@ export function hasAnyBook(gs, bookIds) {
   return (bookIds || []).some((id) => hasBook(gs, id));
 }
 
-/** 物品的隐藏词条列表（物品库 F 列） */
+/** 物品的隐藏词条列表（数据库 F 列） */
 export function hiddenTagsOf(itemId) {
   return Array.isArray(ITEMS[itemId]?.hiddenTags) ? ITEMS[itemId].hiddenTags : [];
 }

@@ -250,7 +250,7 @@ export const GRIMOIRES = {
 };
 
 // ── 2026-12-05 新批次（48 本）────────────────────────────────────────────
-// 效果主体分散在 systems/*Grimoires.js；此处登记元数据供物品库/背包/图鉴读取。
+// 效果主体分散在 systems/*Grimoires.js；此处登记元数据供数据库/背包/图鉴读取。
 const BATCH_48 = {
   grimoire_sweet: ['鲜甜', 'onProduce'],
   grimoire_twinstar: ['双星', 'onDailyStart'],

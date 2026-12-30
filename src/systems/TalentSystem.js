@@ -386,7 +386,7 @@ export function onCreatureDefeated(gs, creature) {
     const targets = params.targets || ['danger', 'extreme'];
     if (!targets.includes(creature.category)) continue;
 
-    // B-18：30% 额外奖励 = 该生物掉落再发一份（物品库 BIO drops）
+    // B-18：30% 额外奖励 = 该生物掉落再发一份（数据库 BIO drops）
     const def = getCreatureDef(creature.kind);
     const drops = Array.isArray(def?.drops) ? def.drops : [];
     if (Random.chance(params.extraRewardChance ?? 0.3) && drops.length > 0) {

@@ -223,7 +223,7 @@ assert(ok === true, 'addToOutbox ok');
 // 次日结算
 gs.player.gold = 0;
 const res = InventorySystem.loadFromOutbox(gs);
-// 第 11 批更新：按现行物品库价值结算 —— 小麦 2×3 + 鸡蛋 2×2 = 10
+// 第 11 批更新：按现行数据库价值结算 —— 小麦 2×3 + 鸡蛋 2×2 = 10
 assert(res.earnedGold === 10, `结算金币 = ${res.earnedGold} (wheat 2×3 + egg 2×2 = 10)`);
 assert(gs.player.gold === 10, `GS gold = ${gs.player.gold}`);
 assert(gs.inventory.outbox.length === 0, 'outbox 清空');

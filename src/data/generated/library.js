@@ -1,4 +1,4 @@
-// ⚠️ 本文件由 tools/gen_library.py 从 docs/转盘农场_物品库.xlsx 自动生成，请勿手改。
+// ⚠️ 本文件由 tools/gen_library.py 从 docs/转盘农场_数据库.xlsx 自动生成，请勿手改。
 // 重新生成：python tools/gen_library.py
 // 手工维护的部分只有 tools/lib_meta.json（编号 → id / emoji）。
 
@@ -13,9 +13,11 @@ export const LIB_STAT = {
   },
   "pools": 13,
   "outputs": 55,
-  "glossary": 60,
+  "glossary": 77,
   "creatures": 3,
-  "todo": 30
+  "todo": 30,
+  "skillSegments": 34,
+  "barParams": 52
 };
 
 /** 物品总表（180 条）—— 表格第 2 张工作表 */
@@ -402,7 +404,7 @@ export const ITEMS = {
   "stackMax": 999,
   "stackByValue": false,
   "sources": "文档未指定具体途径；地块内容通过开局随机分配、商店、事件、奖励等获得（汇总自 9 章）",
-  "notes": "特性不可叠加；给予时优先选择未获得该特性的田块；多块向日葵按外圈顺序依次结算、不重复给同一格；周围8格不含自身；【产出时】为独立词条（见词条字典）。 可被初级肥料触发 2 次【每一日开始时】效果。"
+  "notes": "特性不可叠加；给予时优先选择未获得该特性的田块；多块向日葵按外圈顺序依次结算、不重复给同一格；周围8格不含自身；【产出时】为独立词条（见术语总览）。 可被初级肥料触发 2 次【每一日开始时】效果。"
 },
   facility_hops: {
   "id": "facility_hops",
@@ -1589,7 +1591,7 @@ export const ITEMS = {
   "stackMax": 999,
   "stackByValue": false,
   "sources": "文档未指定具体途径（9 章、11 章通用说明）",
-  "notes": "对指定田块使用，使其立刻触发 2 次【每一日开始时】的效果。目标判定依据该地块物品条目的触发时点：只要含【每一日开始时】即可生效，不含则无效。不维护固定名单，新增田块随物品库自动生效。无效时不返还已消耗的道具"
+  "notes": "对指定田块使用，使其立刻触发 2 次【每一日开始时】的效果。目标判定依据该地块物品条目的触发时点：只要含【每一日开始时】即可生效，不含则无效。不维护固定名单，新增田块随数据库自动生效。无效时不返还已消耗的道具"
 },
   item_beer: {
   "id": "item_beer",
@@ -3903,7 +3905,7 @@ export const ITEMS = {
   "stackable": true,
   "stackMax": 999,
   "stackByValue": false,
-  "sources": "见『产出与掉落』OUT-33 / OUT-34 / OUT-35（薰衣草花田）",
+  "sources": "见『产出与掉落』OUT-33 / OUT-34 / OUT-35（紫罗兰田块）",
   "notes": null
 },
   item_sunflower: {
@@ -4062,7 +4064,7 @@ export const ITEMS = {
   "stackable": true,
   "stackMax": 999,
   "stackByValue": false,
-  "sources": "见『产出与掉落』OUT-45 / OUT-46（黑莓田块）",
+  "sources": "见『产出与掉落』OUT-44 / OUT-45（黑胡桃田块）",
   "notes": null
 },
   item_sorrel: {
@@ -4846,7 +4848,7 @@ export const ITEMS = {
   "value": 1,
   "valueMode": "固定值",
   "traits": [],
-  "description": "有 10 草元素量。部分生物会吃草，与部分设施效果相关联。",
+  "description": "部分生物会吃草，与部分设施效果相关联。",
   "triggers": [],
   "stackRule": "同名同价值可叠（单格999）",
   "stackable": true,
@@ -4870,7 +4872,7 @@ export const ITEMS = {
   "value": 1,
   "valueMode": "固定值",
   "traits": [],
-  "description": "有 10 水元素量。部分生物生活在水中，与部分设施效果相关联。",
+  "description": "部分生物生活在水中，与部分设施效果相关联。",
   "triggers": [],
   "stackRule": "同名同价值可叠（单格999）",
   "stackable": true,
@@ -4894,7 +4896,7 @@ export const ITEMS = {
   "value": 1,
   "valueMode": "固定值",
   "traits": [],
-  "description": "有 10 冰元素量。进入时会被迫向前滑行到下一格地块。使用载具移动时不受滑行影响。",
+  "description": "进入时会被迫向前滑行到下一格地块。使用载具移动时不受滑行影响。",
   "triggers": [],
   "stackRule": "同名同价值可叠（单格999）",
   "stackable": true,
@@ -5071,7 +5073,7 @@ export const POOLS = {
     {
       "libCode": "FAC-017",
       "id": "facility_lavender",
-      "name": "薰衣草花田",
+      "name": "紫罗兰田块",
       "price": null,
       "weight": 2.0,
       "rarity": 2,
@@ -5121,7 +5123,7 @@ export const POOLS = {
     {
       "libCode": "FAC-023",
       "id": "facility_blackberry",
-      "name": "黑莓田块",
+      "name": "黑胡桃田块",
       "price": null,
       "weight": 3.0,
       "rarity": 3,
@@ -5557,7 +5559,7 @@ export const POOLS = {
     {
       "libCode": "FAC-017",
       "id": "facility_lavender",
-      "name": "薰衣草花田",
+      "name": "紫罗兰田块",
       "price": 8,
       "weight": 2.0,
       "rarity": 2,
@@ -5617,7 +5619,7 @@ export const POOLS = {
     {
       "libCode": "FAC-023",
       "id": "facility_blackberry",
-      "name": "黑莓田块",
+      "name": "黑胡桃田块",
       "price": 12,
       "weight": 3.0,
       "rarity": 3,
@@ -5756,7 +5758,7 @@ export const POOLS = {
     {
       "libCode": "PRD-CROP-012",
       "id": "item_lavender",
-      "name": "薰衣草",
+      "name": "紫罗兰",
       "price": 6,
       "weight": 2.0,
       "rarity": 2,
@@ -7824,7 +7826,7 @@ export const OUTPUTS = [
   {
     "code": "OUT-33",
     "fromType": "田块",
-    "source": "薰衣草花田",
+    "source": "紫罗兰田块",
     "product": "金币",
     "amount": "×1",
     "trigger": "经过时",
@@ -7834,7 +7836,7 @@ export const OUTPUTS = [
   {
     "code": "OUT-34",
     "fromType": "田块",
-    "source": "紫罗兰花田",
+    "source": "紫罗兰田块",
     "product": "紫罗兰",
     "amount": "×1（20%）",
     "trigger": "经过时",
@@ -7844,7 +7846,7 @@ export const OUTPUTS = [
   {
     "code": "OUT-35",
     "fromType": "田块",
-    "source": "紫罗兰花田",
+    "source": "紫罗兰田块",
     "product": "紫罗兰",
     "amount": "×2",
     "trigger": "受祝福时",
@@ -8063,367 +8065,854 @@ export const OUTPUTS = [
   }
 ];
 
-/** 词条字典（60 条）—— 表格第 4 张工作表 */
+/** 术语总览（77 条）—— 表格第 4 张工作表；meaning = 玩家版，devMeaning = 非玩家版（不上屏）*/
 export const GLOSSARY = [
   {
     "term": "经过时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "移动途经的每一格（含最终停留格，不含起点）独立触发一次。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "移动与载具移动均按此判定。使用载具进行复杂移动时会模拟一条最近路径作为“经过时”的判定"
   },
   {
     "term": "进入时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "仅最终停留的格触发；「经过」包含「进入」但两者结算分别独立。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "受祝福时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "精灵祈福随机选中该格、挂上「被祝福」状态时触发。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "祈福消耗 2 行动力 + 1 金币，会随游戏进程而变化"
   },
   {
     "term": "每一日开始时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "睡觉结束、进入新一天时结算。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "已统一为【每一日开始时】（设计文档 v0.5 起），其余写法视为错误"
   },
   {
     "term": "每一日结束时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "一天结束、睡觉结算前触发（穗粒满赋予小麦田块）。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "每日开始时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "与「每一日开始时」同义，文档两种写法并用。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "已统一为【每一日开始时】，保留本行仅作同义检索"
   },
   {
     "term": "生物增加时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "栅栏内新增生物时触发（玉米田块）。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "生物指友善 / 危险 / 高危，不含角色和精灵"
   },
   {
     "term": "使用技能时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "使用普通技能或连携技时触发，不含天赋。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "移动后",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "走完一整段路径后触发一次，不是每走一格触发。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "睡觉时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "点睡觉或强制睡觉时结算。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "替换时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "在地块上放置内容替换旧内容时结算。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "替换为原子操作，先拆后放"
   },
   {
     "term": "闪避时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "按闪避率成功闪避本次伤害时触发。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "合成或加工时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "进行合成 / 加工操作时结算。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "连携技",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "实时窗口等待玩家按 E 的特殊技能；8 秒窗口，不按则放弃且不进冷却。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "排队与冷却规则见 12.5"
   },
   {
     "term": "使用时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "主动使用消耗道具时结算（草药、初级肥料）。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "天赋",
     "type": "系统分类",
+    "scope": null,
+    "alias": null,
     "meaning": "永久生效、不可放置到地块上的角色能力，单独分类。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "不计入技能，不触发「使用技能时」"
   },
   {
     "term": "被祝福",
     "type": "状态",
+    "scope": null,
+    "alias": null,
     "meaning": "精灵祈福挂上的状态；各设施 / 技能有对应【受祝福时】效果。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "已投喂",
     "type": "状态",
+    "scope": null,
+    "alias": null,
     "meaning": "鸡 / 小鸡当日已被投喂，产蛋与成长按已投喂结算。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "饥饿",
     "type": "状态",
+    "scope": null,
+    "alias": null,
     "meaning": "鸡 / 小鸡当日未投喂：心情 -1，小鸡成长值 +5。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "粘液",
     "type": "Debuff",
+    "scope": null,
+    "alias": null,
     "meaning": "玩家进入该格时生命 -5、行动力 -1，然后移除。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "史莱姆每一日开始时 5% 施加，容量超载时 15%"
   },
   {
     "term": "燃烧",
     "type": "Debuff",
+    "scope": null,
+    "alias": null,
     "meaning": "每回合结束时，流失3%生命值（可致死），燃烧层数-1。层数只影响持续时间，可叠加，不影响效果强弱。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "待重写",
     "notes": "由“持续x回合”统一改写为施加x层燃烧；已有相关技能同步修改"
   },
   {
     "term": "虚弱",
     "type": "Debuff",
+    "scope": null,
+    "alias": null,
     "meaning": "造成的伤害减少对应百分比；同名效果取最高，持续时间独立。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "最短 1 回合，最长 99 回合"
   },
   {
     "term": "易伤",
     "type": "Debuff",
+    "scope": null,
+    "alias": null,
     "meaning": "受到的伤害增加对应百分比；同名效果取最高，持续时间独立。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "心力交瘁",
     "type": "Debuff",
+    "scope": null,
+    "alias": null,
     "meaning": "行动力 <0 时获得，持续 1 天；睡觉固定回复上限一半且所有睡觉增益失效。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "蓄力",
     "type": "状态",
+    "scope": null,
+    "alias": null,
     "meaning": "敌人专属状态，具体在敌人技能介绍中说明。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "与连携技【弱点击破】联动"
   },
   {
     "term": "永恒",
     "type": "展示标签",
+    "scope": null,
+    "alias": null,
     "meaning": "不可拆除或替换。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": null
   },
   {
     "term": "唯一",
     "type": "展示标签",
+    "scope": null,
+    "alias": null,
     "meaning": "场上至多 1 个，获得后不再出现。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "魔导书、收藏品通用自带，不写入词条"
   },
   {
     "term": "水稻",
     "type": "展示标签",
+    "scope": null,
+    "alias": null,
     "meaning": "仅用于展示的标签，不代表实际机制（提示效果与哪类设施相关）。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "庆丰收"
   },
   {
     "term": "小麦",
     "type": "展示标签",
+    "scope": null,
+    "alias": null,
     "meaning": "仅用于展示的标签，不代表实际机制。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "穗粒满"
   },
   {
     "term": "占位",
     "type": "系统机制",
+    "scope": null,
+    "alias": null,
     "meaning": "平时不会出现，只有当某个随机池的可选条目不足时才补入该池；允许同一池出现多个同样的占位物品。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "占位物品允许叠加，不带【唯一】；当前为 FAC-013 野生种子、ITM-COL-004 回忆录"
   },
   {
     "term": "随机池",
     "type": "系统机制",
+    "scope": null,
+    "alias": null,
     "meaning": "按稀有度分层的候选集合，池内条目与权重见「随机池」表；被哪一方调用写在物品的「备注」里（如【设施池1】）。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "物品备注出现【…池】即需在「随机池」表登记"
   },
   {
     "term": "行动力溢出",
     "type": "系统机制",
+    "scope": null,
+    "alias": null,
     "meaning": "行动力允许临时超过上限（如 VEH-015 拓荒者 +5）：超出上限的部分当日内可正常使用，结算到下一日时清除，不保留到第二天。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "与「心力交瘁」（行动力 <0）互为两端"
   },
   {
     "term": "移动距离",
     "type": "系统机制",
+    "scope": null,
+    "alias": null,
     "meaning": "载具里写的「N 格距离」按横向与纵向步数相加计算（不走斜线），允许中途穿越非法地形或遮挡，只要落点合法即可；「直线 N 格」则只沿同一行或同一列。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "具体判定以各载具备注为准"
   },
   {
     "term": "暴躁",
     "type": "buff",
+    "scope": null,
+    "alias": null,
     "meaning": "角色攻击力 +25%，持续 1 天，不可叠加。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "来源于 ITM-CON-003 啤酒（使用后 30% 概率获得）"
   },
   {
     "term": "放置时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "把地块内容放到地块上的那一刻结算（与「替换时」同时发生的场合，先执行替换、再执行放置）。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "FAC-013 野生种子、FAC-016 艾草田块、FAC-014 蒲公英田块、FAC-015 幽怜草田块按此触发"
   },
   {
     "term": "角色回复生命值时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "角色通过任意途径回复生命值时结算一次（技能、道具、天赋、收藏品、设施效果均算）。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "艾草田块依赖此词条，注意把新的回血来源也挂上订阅"
   },
   {
     "term": "晕眩",
     "type": "Debuff",
+    "scope": null,
+    "alias": null,
     "meaning": "该单位无法行动，持续对应回合数。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "魔导书【土豆地雷】施加，持续 1 回合"
   },
   {
     "term": "土豆地雷",
     "type": "系统机制",
+    "scope": null,
+    "alias": null,
     "meaning": "土豆田块埋下的爆炸物：5 回合后探出头来，敌人碰撞时爆炸，造成小范围火元素伤害并施加【晕眩】1 回合，伤害量为该田块当前储存的土豆数量；场上至多同时存在 5 个。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "魔导书【土豆地雷】赋予土豆田块"
   },
   {
     "term": "每回合开始时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "每完成一个回合（移动 / 祈福 / 睡觉等行动）时结算。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "魔导书【稻香远】使用；对应 hook 待实现"
   },
   {
     "term": "土豆",
     "type": "展示标签",
+    "scope": null,
+    "alias": null,
     "meaning": "仅用于展示的标签，不代表实际机制（提示效果与哪类设施相关）。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "薯道难、土豆地雷、薯条四重奏"
   },
   {
     "term": "郁金香",
     "type": "展示标签",
+    "scope": null,
+    "alias": null,
     "meaning": "仅用于展示的标签，不代表实际机制（提示效果与哪类设施相关）。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "泡沫、郁金香，简单！、经济上行"
   },
   {
     "term": "产出时",
     "type": "触发时点",
+    "scope": null,
+    "alias": null,
     "meaning": "产出任意产物时触发。来源必须是地块内容自身的特性（含魔导书赋予的特性）；魔导书直接发放物品等非地块内容来源不触发。价值变化而非数量增加不算产出；储存已满导致没有实际产出时不算。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "本次新增：向日葵田块临时特性、啤酒花田块水面加成"
   },
   {
     "term": "压制",
     "type": "Debuff",
+    "scope": null,
+    "alias": null,
     "meaning": "禁用该地块所有特性。",
-    "notes": "黑莓田块施加；酢浆草田块自压制；解除方式见黑莓田块"
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
+    "notes": "黑胡桃田块施加；酢浆草田块自压制；解除方式见黑胡桃田块"
   },
   {
     "term": "蓝息",
     "type": "系统机制",
+    "scope": null,
+    "alias": null,
     "meaning": "蓝星果田块储存蓝星果后散发的圆形范围：半径 0.6+0.2×(储存数-1) 米。范围内的田块产出的作物有 10% 概率变异为【湛蓝】【违禁品】；范围内的角色与生物最大生命值、攻击力 +25%，生物的移速 +50%；特殊 NPC 进入范围时会对玩家的农场例行搜查，收缴所有【违禁品】（不检查背包和出货箱）。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "蓝星果本体恒为【湛蓝】，不参与随机；蓝星果田块通过【产出时】额外产出的其它作物仍逐件判定；范围重叠取最高、不叠加、不重复判定（变异只掷一次）；田块按四周边缘接触判定，角色/NPC 按所在格中心点判定，栅栏内生物按自身碰撞框判定。"
   },
   {
     "term": "湛蓝",
     "type": "展示标签",
+    "scope": null,
+    "alias": null,
     "meaning": "仅用于展示的标签，表示该物品呈湛蓝色。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "与【违禁品】是两个独立词条"
   },
   {
     "term": "违禁品",
     "type": "展示标签",
+    "scope": null,
+    "alias": null,
     "meaning": "仅用于展示的标签，表示该物品属于违禁品。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "代码层面与【湛蓝】独立"
   },
   {
     "term": "成长值",
     "type": "系统机制",
+    "scope": null,
+    "alias": null,
     "meaning": "南瓜田块 / 杨桃田块各自独立累计的数值，达到阈值后结算产出。拆除或替换时成长值随之丢失。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "随地块 contentState 入档"
   },
   {
     "term": "寒冷",
     "type": "状态",
+    "scope": null,
+    "alias": null,
     "meaning": "叠加至两层及以上时，该单位获得【冻结】。可叠加，各层持续时间独立计算。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "待重写",
     "notes": "冰元素相关来源施加"
   },
   {
     "term": "冻结",
     "type": "状态",
+    "scope": null,
+    "alias": null,
     "meaning": "无法行动。持续时间不固定，当【寒冷】层数降至0层时自动解除。受到火/雷元素伤害时使本次伤害+50%并立即清除所有【寒冷】【冻结】。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "待重写",
     "notes": "无论以任何方式解除冻结，均获得持续2回合的【免疫寒冷】"
   },
   {
     "term": "免疫寒冷",
     "type": "状态",
+    "scope": null,
+    "alias": null,
     "meaning": "立即清除，且期间无法被施加【寒冷】或【冻结】。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "待重写",
     "notes": "替代并取代【免疫冻结】，位置与持续时间一致"
   },
   {
     "term": "减伤",
     "type": "状态",
+    "scope": null,
+    "alias": null,
     "meaning": "受到的伤害减少对应百分比。同名效果持续时间独立，数值取最高。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "艾草结界等来源"
   },
   {
     "term": "助力",
     "type": "状态",
+    "scope": null,
+    "alias": null,
     "meaning": "地块上的我方角色攻击力+45%。同名效果取最高，持续时间独立。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "向日葵魔导书给予地块的buff"
   },
   {
     "term": "酒精成瘾",
     "type": "状态",
+    "scope": null,
+    "alias": null,
     "meaning": "特殊debuff。每一日开始时，所有物品的价值-8%，至多叠加7层，每次喝酒后重置。连续14天不喝酒或其他特殊途径消除。",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已迁移",
     "notes": "当前戒酒所需剩余天数每日更新“（剩余x天）”；特殊debuff不能被常规解除；解除为终态，持有魔导书本身不会重新成瘾，康复后再次饮酒也不会重新成瘾"
   },
   {
     "term": "特殊",
     "type": "口径",
+    "scope": null,
+    "alias": null,
     "meaning": "标注“特殊”的buff/debuff不可以通过常规解除debuff效果解除，必须严格按描述中的解除途径；未说明的默认不行。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "用于区分普通debuff与特殊debuff"
   },
   {
     "term": "描述",
     "type": "口径",
-    "meaning": "物品库中玩家可见的效果文本，用于展示与术语引用；逻辑判定以代码与词条字典为准。",
+    "scope": null,
+    "alias": null,
+    "meaning": "数据库中玩家可见的效果文本，用于展示与术语引用；逻辑判定以代码与术语总览为准。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "不要把设计备注写进描述"
   },
   {
     "term": "备注",
     "type": "口径",
+    "scope": null,
+    "alias": null,
     "meaning": "设计/实现说明，不展示给玩家，不参与任何逻辑判定。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "与“描述”严格分离"
   },
   {
     "term": "术语",
     "type": "口径",
-    "meaning": "UI 中可点击查看释义的固定名词，通常以【】内联；由词条字典提供统一解释。",
+    "scope": null,
+    "alias": null,
+    "meaning": "UI 中可点击查看释义的固定名词，通常以【】内联；由术语总览提供统一解释。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "术语本身不是状态，也不代表当前生效"
   },
   {
     "term": "词条",
     "type": "口径",
+    "scope": null,
+    "alias": null,
     "meaning": "机制标签与触发时点（如【经过时】【受祝福时】【产出时】），可被程序检索与判定。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "与玩家可见“描述”、程序“备注”区分"
   },
   {
     "term": "状态",
     "type": "口径",
+    "scope": null,
+    "alias": null,
     "meaning": "挂在单位或地块上的正在生效的实例（buff/debuff/祝福等），在状态区展示并倒计时。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "状态有层数/时间轴；术语没有"
   },
   {
     "term": "角色治疗时",
     "type": "口径",
+    "scope": null,
+    "alias": null,
     "meaning": "角色作为治疗者使任意目标回复生命值时（满血仍算受到治疗）；可追溯治疗者角色（技能/天赋来源均可），用于使该角色的技能冷却 -1。天赋本身不是技能，减冷却对象不含天赋。",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "已迁移",
     "notes": "艾草魔导书【不息的疗愈】等来源"
+  },
+  {
+    "term": "元素条",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "单位身上隐藏的元素积累状态。积累到一定程度会触发元素爆发。",
+    "devMeaning": "元素条范围 0~100，初始 0（无元素）。可形成火/水/草/冰四种条；雷/风/岩不单独成条。7 回合内元素种类与量都未变化则清零。跨日继承。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补。元素量是隐藏属性，不对玩家描述具体数值；展示位置 = 信息区「单位」tab，与 buff/debuff 同列，见设计文档 §19.6"
+  },
+  {
+    "term": "元素附着（附着）",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "非物理攻击命中时，给目标积累对应元素。",
+    "devMeaning": "每次非物理伤害命中附着对应元素量（默认 25，逐段可设）。物理与真实伤害不附着。元素量是隐藏属性，不对玩家显示数值。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "元素量（单位·隐藏属性）",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "",
+    "devMeaning": null,
+    "onScreen": false,
+    "status": "待写",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "元素爆发",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "元素积累满后，单位进入对应的爆发状态，获得强力效果。",
+    "devMeaning": "元素量达到 100 立即进爆发。爆发期间每回合 -20，归零结束。爆发期间不能再次爆发，但元素量可增减。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "灼燃爆发",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "火元素爆发：入场时灼烧周围，每回合持续燃烧。",
+    "devMeaning": "入场对该单位及周围同阵营单位造成角色 20% 攻击力的火伤害。每回合开始 +1 层燃烧。受水/冰附着触发蒸发/融化：本次伤害 +50%，元素量 -100。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "潮涌爆发",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "水元素爆发：侵蚀周围，降低元素抗性。",
+    "devMeaning": "爆发期间非物理元素抗性降低 24%，每回合 +8%，封顶 56%。受火附着触发蒸发：本次伤害 +50%，元素量 -100。水/冰附着只增不减类型。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "自然爆发",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "草元素爆发：在单位周围生出花环，持续伤害。",
+    "devMeaning": "单位周围生成花环（跟随移动），每回合开始对范围内所有单位造成 5 草伤害+附着 5。可叠加。受火点燃、受水/冰熄灭、受雷强化、受风扩大。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "冰冻爆发",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "冰元素爆发：冻结单位，使其无法行动。",
+    "devMeaning": "单位被冻结，不能行动直至爆发结束。期间冰抗性 -20。受火/雷/物理命中触发碎冰：本次伤害 +50%，元素量 -100。水/冰附着只增不减类型。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "消退",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "爆发状态结束，元素积累清空。",
+    "devMeaning": "爆发元素量归零后：爆发态、花环、侵蚀、冻结一并清除，回到无元素状态。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "扩散",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "风元素附着时，向周围扩散对应元素的伤害与附着。",
+    "devMeaning": "风附着触发：对周围 8 格所有单位造成角色 10% 攻击力的对应元素伤害（吃暴击、吃元素加成），并附着 25 点对应元素。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "固化",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "岩元素附着时，抵消下一次元素量减少。",
+    "devMeaning": "岩附着给 1 层固化，不叠加。抵消下一次元素量减少（含反应 -100、风附着减少），不影响增加与类型转化。被抵消也算变化，重置 7 回合计时。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "蒸发",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "潮涌爆发受火命中时，伤害提升。",
+    "devMeaning": "潮涌爆发期间受火附着：本次攻击最终伤害 +50%，元素量 -100。一次攻击只触发一次。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "融化",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "灼燃爆发受水/冰命中时，伤害提升。",
+    "devMeaning": "灼燃爆发期间受水/冰附着：本次攻击最终伤害 +50%，元素量 -100。一次攻击只触发一次。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "碎冰",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "冰冻爆发受火/雷/物理命中时，伤害提升。",
+    "devMeaning": "冰冻爆发期间受火/雷/物理命中：本次攻击最终伤害 +50%，元素量 -100。一次攻击只触发一次。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "侵蚀",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "潮涌爆发期间，周围单位的元素抗性被降低。",
+    "devMeaning": "潮涌爆发期间：非物理元素抗性 -24%，每回合 +8%，封顶 56%。爆发结束立即移除。0 抗目标被减抗无收益。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "花环",
+    "type": "元素条机制",
+    "scope": "元素条",
+    "alias": null,
+    "meaning": "自然爆发时在单位周围生成的持续伤害区域。",
+    "devMeaning": "挂在单位身上的光环，跟随移动。每回合开始对范围内所有单位造成 5 草伤害+附着 5。可叠加，独立计算。受火点燃(+1燃烧)、受水/冰熄灭、受雷强化(+5雷伤)、受风扩大，四种状态可共存。",
+    "onScreen": true,
+    "status": "待用户确认",
+    "notes": "新机制占位：释义待补；元素量是隐藏属性，不对玩家描述具体数值"
+  },
+  {
+    "term": "地形量",
+    "type": "地形",
+    "scope": "地形",
+    "alias": null,
+    "meaning": "",
+    "devMeaning": null,
+    "onScreen": true,
+    "status": "已改名",
+    "notes": "旧称「元素量」，与单位元素条的元素量不是一回事；程序员侧概念，不在 UI 强调，也不是所有地形都有地形量"
   }
 ];
 
@@ -8438,7 +8927,7 @@ export const CREATURES_REF = [
     "res": "0",
     "mood": 0,
     "growth": "0",
-    "feed": "每一日开始时消耗所在鸡舍内稻草 ×1 或小麦 ×1 →【已投喂】；或在栅栏内经过草地形消耗 1 草元素量，次日无需消耗即【已投喂】；均不满足则【饥饿】。已投喂：成长值 +（10 + 心情值）；饥饿：心情 -1、成长值 +5",
+    "feed": "每一日开始时消耗所在鸡舍内稻草 ×1 或小麦 ×1 →【已投喂】；或在栅栏内经过草地形消耗 1 草地形量，次日无需消耗即【已投喂】；均不满足则【饥饿】。已投喂：成长值 +（10 + 心情值）；饥饿：心情 -1、成长值 +5",
     "produce": "成长值满后变为「鸡」",
     "drop": "生肉 ×1",
     "special": "来自鸡舍时每次进入鸡舍心情 +1（每日 1 次），其他方式心情固定 0",
@@ -8483,7 +8972,7 @@ export const TODO_LIST = [
     "title": "其余角色（除余默、夏阳、陆悠悠外）",
     "type": "新物品",
     "detail": "角色、精灵、天赋与技能待录入",
-    "where": "物品总表（技能类）、词条字典",
+    "where": "物品总表（技能类）、术语总览",
     "priority": "高",
     "status": "待补"
   },
@@ -8501,7 +8990,7 @@ export const TODO_LIST = [
     "title": "敌人种类与技能（含【蓄力】说明）",
     "type": "新物品",
     "detail": "敌人属性、状态、掉落待录入",
-    "where": "生物（参考）、词条字典",
+    "where": "生物（参考）、术语总览",
     "priority": "高",
     "status": "待补"
   },
@@ -8617,7 +9106,7 @@ export const TODO_LIST = [
     "no": 16,
     "title": "「史莱姆胶／史莱姆凝胶」命名",
     "type": "命名不一致",
-    "detail": "已统一为「史莱姆凝胶」：设计文档 13.3 与物品库条目一致",
+    "detail": "已统一为「史莱姆凝胶」：设计文档 13.3 与数据库条目一致",
     "where": "PRD-LOOT-001",
     "priority": "中",
     "status": "已补"
@@ -8660,9 +9149,9 @@ export const TODO_LIST = [
   },
   {
     "no": 21,
-    "title": "物品库已扩充，设计文档未逐条收录",
+    "title": "数据库已扩充，设计文档未逐条收录",
     "type": "字段缺失",
-    "detail": "已改口径：文档不再写物品条目，全部指向《转盘农场_物品库.xlsx》（第 10 / 11 / 14 章）",
+    "detail": "已改口径：文档不再写物品条目，全部指向《转盘农场_数据库.xlsx》（第 10 / 11 / 14 章）",
     "where": "物品总表全表",
     "priority": "高",
     "status": "已补"
@@ -8680,7 +9169,7 @@ export const TODO_LIST = [
     "no": 23,
     "title": "魔法商店的机制定义",
     "type": "新物品 / 机制",
-    "detail": "会员卡（ITM-COL-007）描述引用「魔法商店」，设计文档与物品库均无对应条目；已确认属后续重点制作内容",
+    "detail": "会员卡（ITM-COL-007）描述引用「魔法商店」，设计文档与数据库均无对应条目；已确认属后续重点制作内容",
     "where": "设计文档 11 章、物品总表·资源",
     "priority": "高",
     "status": "已补"
@@ -8689,7 +9178,7 @@ export const TODO_LIST = [
     "no": 24,
     "title": "技能获取口径残留（已废弃）",
     "type": "命名不一致",
-    "detail": "已修正三处：技能 20 条获取途径（18 条角色技能 + 2 条通用技能）、产出与掉落 OUT-23 触发时点、词条字典「使用时」；2026-11-08 技能石条目整体删除，代码侧已移除（ffa6f8f），获取途径统一为「角色获得 / 魔法商店购买」，本项归档。",
+    "detail": "已修正三处：技能 20 条获取途径（18 条角色技能 + 2 条通用技能）、产出与掉落 OUT-23 触发时点、术语总览「使用时」；2026-11-08 技能石条目整体删除，代码侧已移除（ffa6f8f），获取途径统一为「角色获得 / 魔法商店购买」，本项归档。",
     "where": "SKL-A-001~012、SKL-L-001~007",
     "priority": "中",
     "status": "已废弃"
@@ -8698,8 +9187,8 @@ export const TODO_LIST = [
     "no": 25,
     "title": "【暴躁】未写入设计文档",
     "type": "字段缺失",
-    "detail": "已补：词条字典的定义同步写入设计文档 15 章增益小节",
-    "where": "设计文档 15 章、词条字典 36 行",
+    "detail": "已补：术语总览的定义同步写入设计文档 15 章增益小节",
+    "where": "设计文档 15 章、术语总览 36 行",
     "priority": "中",
     "status": "已补"
   },
@@ -8725,7 +9214,7 @@ export const TODO_LIST = [
     "no": 28,
     "title": "魔导书数量不足（商店最低需 3 条）",
     "type": "内容待补",
-    "detail": "已新增 11 条魔导书（ITM-BK-005~015），魔导书池现 13 条。",
+    "detail": "魔导书已扩至 61 本（ITM-BK-001~063，其中 BK-003/004 为扩建道具）；POOL-09 含 61 本魔导书 + 1 个占位（回忆录）。",
     "where": "POOL-09",
     "priority": "高",
     "status": "已补"
@@ -8749,3 +9238,1144 @@ export const TODO_LIST = [
     "status": "已补"
   }
 ];
+
+// ── 攻击系统（2026-12-30 数据框架；数值未定项见 ELEMENT_BAR_PARAMS 的 status=「待定」）──
+/** 攻击附着（30 次攻击 / 34 段）—— 表格第 9 张工作表；键为攻击编号 */
+export const ATTACKS = {
+  "SKL-A-001": {
+    "name": "斩击",
+    "sourceType": "技能",
+    "source": "SKL-A-001",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      }
+    ]
+  },
+  "SKL-A-002": {
+    "name": "拼命",
+    "sourceType": "技能",
+    "source": "SKL-A-002",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      }
+    ]
+  },
+  "SKL-A-003": {
+    "name": "开拓",
+    "sourceType": "技能",
+    "source": "SKL-A-003",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段（倍率随消耗地形变化）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      }
+    ]
+  },
+  "SKL-A-004": {
+    "name": "鼓舞・等级 1",
+    "sourceType": "技能",
+    "source": "SKL-A-004",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "无伤害段（回复 + 攻击力增益）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": null,
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "当前无附着；若以后改为纯附着，在本行填元素与元素量"
+      }
+    ]
+  },
+  "SKL-A-005": {
+    "name": "淬火",
+    "sourceType": "技能",
+    "source": "SKL-A-005",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "fire",
+        "attach": 25,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "占位值"
+      }
+    ]
+  },
+  "SKL-A-006": {
+    "name": "引燃",
+    "sourceType": "技能",
+    "source": "SKL-A-006",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "无伤害段（施加燃烧）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": null,
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "当前无附着；若以后改为纯附着，在本行填元素与元素量"
+      }
+    ]
+  },
+  "SKL-A-007": {
+    "name": "众愿",
+    "sourceType": "技能",
+    "source": "SKL-A-007",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "fire",
+        "attach": 25,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "占位值"
+      }
+    ]
+  },
+  "SKL-A-008": {
+    "name": "爆炸狂欢",
+    "sourceType": "技能",
+    "source": "SKL-A-008",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段（半径 1 米）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "范围攻击",
+        "element": "fire",
+        "attach": 25,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "占位值"
+      }
+    ]
+  },
+  "SKL-A-009": {
+    "name": "精巧射击",
+    "sourceType": "技能",
+    "source": "SKL-A-009",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "第 1 段",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      },
+      {
+        "segment": 2,
+        "desc": "第 2 段",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      }
+    ]
+  },
+  "SKL-A-010": {
+    "name": "屏息瞄准",
+    "sourceType": "技能",
+    "source": "SKL-A-010",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "无伤害段（暴击率增益）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": null,
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "当前无附着；若以后改为纯附着，在本行填元素与元素量"
+      }
+    ]
+  },
+  "SKL-A-011": {
+    "name": "风止",
+    "sourceType": "技能",
+    "source": "SKL-A-011",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段（随机 2 名）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "随机",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      }
+    ]
+  },
+  "SKL-A-012": {
+    "name": "合纵连横",
+    "sourceType": "技能",
+    "source": "SKL-A-012",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段（整行整列）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "直线范围",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      }
+    ]
+  },
+  "SKL-L-001": {
+    "name": "汲取",
+    "sourceType": "技能",
+    "source": "SKL-L-001",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "无伤害段（元素改写）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": null,
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "当前无附着；若以后改为纯附着，在本行填元素与元素量"
+      }
+    ]
+  },
+  "SKL-L-002": {
+    "name": "炽燃",
+    "sourceType": "技能",
+    "source": "SKL-L-002",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段（至多 3 名）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "至多3名",
+        "element": "fire",
+        "attach": 25,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "占位值"
+      }
+    ]
+  },
+  "SKL-L-003": {
+    "name": "焚灭",
+    "sourceType": "技能",
+    "source": "SKL-L-003",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "一段（计数 3）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "fire",
+        "attach": 25,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "占位值"
+      },
+      {
+        "segment": 2,
+        "desc": "二段（计数 7）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "fire",
+        "attach": 25,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "占位值"
+      }
+    ]
+  },
+  "SKL-L-004": {
+    "name": "弱点击破",
+    "sourceType": "技能",
+    "source": "SKL-L-004",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      }
+    ]
+  },
+  "SKL-L-005": {
+    "name": "风暴眼",
+    "sourceType": "技能",
+    "source": "SKL-L-005",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段（沿直线前进）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "直线",
+        "element": "wind",
+        "attach": 25,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "占位值"
+      }
+    ]
+  },
+  "SKL-L-006": {
+    "name": "追猎",
+    "sourceType": "技能",
+    "source": "SKL-L-006",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "第 1 次弹射",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "弹射",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      },
+      {
+        "segment": 2,
+        "desc": "第 2 次弹射",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "弹射",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      },
+      {
+        "segment": 3,
+        "desc": "第 3 次弹射",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "弹射",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      }
+    ]
+  },
+  "SKL-L-007": {
+    "name": "风起",
+    "sourceType": "技能",
+    "source": "SKL-L-007",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "wind",
+        "attach": 25,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "占位值"
+      }
+    ]
+  },
+  "SKL-L-008": {
+    "name": "移形",
+    "sourceType": "技能",
+    "source": "SKL-L-008",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单段",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": null,
+        "targeting": "—",
+        "element": "physical",
+        "attach": 0,
+        "wiring": "CombatSystem.calculateDamage",
+        "status": "已定",
+        "notes": "物理攻击不产生附着"
+      }
+    ]
+  },
+  "ATK-F-001": {
+    "name": "豌豆投射物",
+    "sourceType": "设施投射物",
+    "source": "豌豆田块（facility_pea）",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单次命中",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": "10",
+        "range": null,
+        "targeting": "直线 / 栅栏反弹 / 只命中敌方",
+        "element": "grass",
+        "attach": 25,
+        "wiring": "ProjectileSystem.hitPea",
+        "status": "已定",
+        "notes": "PROJECTILE_DEFS.pea；占位附着 25"
+      }
+    ]
+  },
+  "ATK-F-002": {
+    "name": "火豌豆",
+    "sourceType": "设施投射物",
+    "source": "豌豆田块·火变体",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单次命中",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": "10",
+        "range": null,
+        "targeting": "直线 / 栅栏反弹 / 只命中敌方",
+        "element": "fire",
+        "attach": 25,
+        "wiring": "ProjectileSystem.hitPea",
+        "status": "已定",
+        "notes": "PROJECTILE_DEFS.fire_pea；命中另附燃烧 3 层"
+      }
+    ]
+  },
+  "ATK-F-003": {
+    "name": "冰豌豆",
+    "sourceType": "设施投射物",
+    "source": "豌豆田块·冰变体",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单次命中",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": "10",
+        "range": null,
+        "targeting": "直线 / 栅栏反弹 / 只命中敌方",
+        "element": "ice",
+        "attach": 25,
+        "wiring": "ProjectileSystem.hitPea",
+        "status": "已定",
+        "notes": "PROJECTILE_DEFS.ice_pea；命中另附寒冷 2 层"
+      }
+    ]
+  },
+  "ATK-F-004": {
+    "name": "雷豌豆",
+    "sourceType": "设施投射物",
+    "source": "豌豆田块·雷变体",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单次命中（穿透）",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": "10",
+        "range": null,
+        "targeting": "直线 / 穿透 / 只命中敌方",
+        "element": "thunder",
+        "attach": 25,
+        "wiring": "ProjectileSystem.hitPea",
+        "status": "已定",
+        "notes": "PROJECTILE_DEFS.thunder_pea；雷不单独形成元素条，按规则作用于已有元素条"
+      }
+    ]
+  },
+  "ATK-F-005": {
+    "name": "巨型豌豆",
+    "sourceType": "设施投射物",
+    "source": "豌豆田块·巨型变体",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "单次命中",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": "60",
+        "range": null,
+        "targeting": "直线 / 栅栏反弹 / 只命中敌方",
+        "element": "grass",
+        "attach": 25,
+        "wiring": "ProjectileSystem.hitPea",
+        "status": "已定",
+        "notes": "PROJECTILE_DEFS.giant_pea"
+      }
+    ]
+  },
+  "ATK-F-006": {
+    "name": "卷心菜投掷",
+    "sourceType": "设施投射物",
+    "source": "卷心菜田块（facility_cabbage）",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "追踪抛物线单次命中",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": "20",
+        "range": null,
+        "targeting": "追踪最近敌方 / 命中后可能再生成",
+        "element": "grass",
+        "attach": 25,
+        "wiring": "ProjectileSystem.hitCabbage",
+        "status": "已定",
+        "notes": "PROJECTILE_DEFS.cabbage；逐日开始或迅捷打击触发"
+      }
+    ]
+  },
+  "ATK-F-007": {
+    "name": "土豆地雷爆炸",
+    "sourceType": "场地实体",
+    "source": "土豆田块埋设（MineSystem）",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "爆炸范围单次",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": null,
+        "range": "范围",
+        "targeting": "靠近触发 / 栅栏内",
+        "element": "fire",
+        "attach": 25,
+        "wiring": "MineSystem 爆炸",
+        "status": "已定",
+        "notes": "伤害量=土豆储存总数（动态值，故伤害量留空）；火元素"
+      }
+    ]
+  },
+  "ATK-F-008": {
+    "name": "玉米加农炮轰炸",
+    "sourceType": "范围爆炸",
+    "source": "玉米田块（explodeAt）",
+    "sourceFaction": "我方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "半径内全部敌方",
+        "targetType": "敌方生物",
+        "targetFaction": "敌方",
+        "damage": "60",
+        "range": "0.75",
+        "targeting": "半径范围 / 只命中敌方",
+        "element": "fire",
+        "attach": 25,
+        "wiring": "ProjectileSystem.explodeAt",
+        "status": "已定",
+        "notes": "PROJECTILE_DEFS 注释；半径 0.75"
+      }
+    ]
+  },
+  "ATK-E-001": {
+    "name": "（预留：敌人近战攻击）",
+    "sourceType": "敌人攻击",
+    "source": "未来敌人技能",
+    "sourceFaction": "敌方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "占位行",
+        "targetType": "我方单位",
+        "targetFaction": "我方",
+        "damage": null,
+        "range": null,
+        "targeting": null,
+        "element": null,
+        "attach": 0,
+        "wiring": "§7.3 敌人攻击系统未实现",
+        "status": "占位",
+        "notes": "暂无敌人攻击系统；届时按本行格式登记"
+      }
+    ]
+  },
+  "ATK-E-002": {
+    "name": "（预留：敌人元素攻击）",
+    "sourceType": "敌人攻击",
+    "source": "未来敌人技能",
+    "sourceFaction": "敌方",
+    "segments": [
+      {
+        "segment": 1,
+        "desc": "占位行",
+        "targetType": "我方单位",
+        "targetFaction": "我方",
+        "damage": null,
+        "range": null,
+        "targeting": null,
+        "element": null,
+        "attach": 0,
+        "wiring": "§7.3 敌人攻击系统未实现",
+        "status": "占位",
+        "notes": "未来敌人类元素附着进表"
+      }
+    ]
+  }
+};
+
+/** 元素条参数（52 条）—— 表格第 10 张工作表；键为参数键 */
+export const ELEMENT_BAR_PARAMS = {
+  "bar.min": {
+    "group": "元素条",
+    "name": "元素量下限",
+    "value": 0,
+    "unit": "点",
+    "status": "已定",
+    "notes": "下限为 0"
+  },
+  "bar.max": {
+    "group": "元素条",
+    "name": "元素量上限",
+    "value": 100,
+    "unit": "点",
+    "status": "已定",
+    "notes": "达到上限触发元素爆发"
+  },
+  "bar.init": {
+    "group": "元素条",
+    "name": "初始元素量",
+    "value": 0,
+    "unit": "点",
+    "status": "已定",
+    "notes": "初始为无元素状态"
+  },
+  "bar.kinds": {
+    "group": "元素条",
+    "name": "可形成元素条的元素",
+    "value": "火、水、草、冰",
+    "unit": "种",
+    "status": "已定",
+    "notes": "雷 / 风 / 岩不单独形成元素条，只按规则作用于已有元素条"
+  },
+  "bar.noChangeReset": {
+    "group": "元素条",
+    "name": "无变化自动清零",
+    "value": 7,
+    "unit": "回合",
+    "status": "已定",
+    "notes": "7 回合内元素种类与元素量都未变化才清零；爆发期每回合 -20 必算变化；被【固化】抵消的减少也视为变化并重新计时"
+  },
+  "bar.physicalAttach": {
+    "group": "元素条",
+    "name": "物理附着",
+    "value": "无",
+    "unit": "—",
+    "status": "已定",
+    "notes": "不存在物理附着概念，物理攻击不改变元素条"
+  },
+  "bar.trueDamageAttach": {
+    "group": "元素条",
+    "name": "真实伤害附着",
+    "value": "无",
+    "unit": "—",
+    "status": "已定",
+    "notes": "真实伤害同样不产生附着"
+  },
+  "bar.owner": {
+    "group": "元素条",
+    "name": "元素条归属对象",
+    "value": "我方单位、全部生物（友善/危险/高危）、未来召唤物",
+    "unit": "—",
+    "status": "已定",
+    "notes": "元素条显示在信息区，不在单位身上做特效；召唤物也属于单位"
+  },
+  "bar.immuneElement": {
+    "group": "元素条",
+    "name": "元素免疫是否免疫附着",
+    "value": "不免疫附着",
+    "unit": "—",
+    "status": "已定",
+    "notes": "例：火史莱姆免疫火伤害与【燃烧】，但仍可被火附着直至灼燃爆发"
+  },
+  "attach.base": {
+    "group": "附着",
+    "name": "附着量基准（占位）",
+    "value": 25,
+    "unit": "点",
+    "status": "占位",
+    "notes": "所有非物理伤害默认附带 25 点，逐技能可覆盖"
+  },
+  "attach.perHit": {
+    "group": "附着",
+    "name": "同一目标多段是否逐段附着",
+    "value": "是",
+    "unit": "—",
+    "status": "已定",
+    "notes": "每段伤害各结算一次附着，元素量逐段相加"
+  },
+  "burst.enter": {
+    "group": "爆发",
+    "name": "进入爆发的元素量",
+    "value": 100,
+    "unit": "点",
+    "status": "已定",
+    "notes": "元素量达到 100 立即进入对应爆发"
+  },
+  "burst.decay": {
+    "group": "爆发",
+    "name": "爆发每回合衰减",
+    "value": 20,
+    "unit": "点",
+    "status": "已定",
+    "notes": "爆发期间每回合减少 20"
+  },
+  "burst.firstTurnDecay": {
+    "group": "爆发",
+    "name": "转化当回合是否衰减",
+    "value": "否",
+    "unit": "—",
+    "status": "已定",
+    "notes": "刚进入爆发的本回合不衰减"
+  },
+  "burst.reburst": {
+    "group": "爆发",
+    "name": "爆发期间能否再次爆发",
+    "value": "否",
+    "unit": "—",
+    "status": "已定",
+    "notes": "元素量可增减，但无法再次爆发"
+  },
+  "burst.overflow": {
+    "group": "爆发",
+    "name": "爆发期间元素量超过 100 的处理",
+    "value": null,
+    "unit": "—",
+    "status": "待定",
+    "notes": "封顶 100 丢弃溢出，还是允许暂存；消退瞬间若仍 ≥100 是否立即二次爆发"
+  },
+  "reaction.finalDmgBonus": {
+    "group": "反应",
+    "name": "元素反应最终伤害加成",
+    "value": "50%",
+    "unit": "—",
+    "status": "已定",
+    "notes": "蒸发 / 融化 / 碎冰：本次攻击最终伤害 +50%"
+  },
+  "reaction.elementCost": {
+    "group": "反应",
+    "name": "元素反应的元素量消耗",
+    "value": 100,
+    "unit": "点",
+    "status": "已定",
+    "notes": "触发反应后元素量 -100；不足 100 时按归零处理"
+  },
+  "reaction.stack": {
+    "group": "反应",
+    "name": "多次触发的叠加方式",
+    "value": null,
+    "unit": "—",
+    "status": "待定",
+    "notes": "按「最终伤害加成每个来源独立乘区」则多次触发乘算；是否改成单次一次性"
+  },
+  "swirl.range": {
+    "group": "扩散",
+    "name": "扩散范围",
+    "value": "半径 1 米",
+    "unit": "格",
+    "status": "已定",
+    "notes": "对触发者周围半径 1 米内的同阵营单位结算"
+  },
+  "swirl.damage": {
+    "group": "扩散",
+    "name": "扩散伤害",
+    "value": "角色 10% 攻击力",
+    "unit": "—",
+    "status": "已定",
+    "notes": "伤害元素类型 = 被扩散元素条的类型"
+  },
+  "swirl.attach": {
+    "group": "扩散",
+    "name": "扩散附着量",
+    "value": 25,
+    "unit": "点",
+    "status": "已定",
+    "notes": "对范围内单位附着 25 点对应元素量"
+  },
+  "swirl.faction": {
+    "group": "扩散",
+    "name": "扩散是否区分敌我",
+    "value": "同阵营（含触发者）",
+    "unit": "—",
+    "status": "已定",
+    "notes": "只打与触发者同阵营的单位；元素爆发对触发者通常是负面作用"
+  },
+  "solidify.layers": {
+    "group": "固化",
+    "name": "固化层数",
+    "value": 1,
+    "unit": "层",
+    "status": "已定",
+    "notes": "受岩附着获得 1 层，不叠加、效果不叠加"
+  },
+  "solidify.effect": {
+    "group": "固化",
+    "name": "固化效果",
+    "value": "抵消下一次元素量减少",
+    "unit": "—",
+    "status": "已定",
+    "notes": "不影响增加与元素条类型转化"
+  },
+  "solidify.consumeOn": {
+    "group": "固化",
+    "name": "固化消耗范围",
+    "value": null,
+    "unit": "—",
+    "status": "待定",
+    "notes": "是否也抵消反应造成的 -100、以及风附着造成的减少"
+  },
+  "erosion.resistStart": {
+    "group": "侵蚀",
+    "name": "侵蚀初始减抗",
+    "value": "24%",
+    "unit": "—",
+    "status": "已定",
+    "notes": "爆发瞬间（第 1 回合）即降低 24%"
+  },
+  "erosion.resistStep": {
+    "group": "侵蚀",
+    "name": "侵蚀每回合递增",
+    "value": "8%",
+    "unit": "—",
+    "status": "已定",
+    "notes": "此后每回合该数值 +8%"
+  },
+  "erosion.resistMax": {
+    "group": "侵蚀",
+    "name": "侵蚀减抗上限",
+    "value": "56%",
+    "unit": "—",
+    "status": "已定",
+    "notes": "至多 56%（24/32/40/48/56，正好 5 跳）"
+  },
+  "erosion.scope": {
+    "group": "侵蚀",
+    "name": "侵蚀作用范围",
+    "value": "除物理外全部元素抗性",
+    "unit": "—",
+    "status": "已定",
+    "notes": "火 / 水 / 草 / 冰 / 雷 / 风 / 岩各降一次"
+  },
+  "erosion.removeOnEnd": {
+    "group": "侵蚀",
+    "name": "消退时移除",
+    "value": "是",
+    "unit": "—",
+    "status": "已定",
+    "notes": "侵蚀态消退时立即移除"
+  },
+  "erosion.clamp": {
+    "group": "侵蚀",
+    "name": "减抗是否受 0~90 钳制",
+    "value": "是",
+    "unit": "—",
+    "status": "已定",
+    "notes": "沿用抗性口径：0 抗目标被减抗无收益，属预期之内"
+  },
+  "wreath.duration": {
+    "group": "花环",
+    "name": "花环持续",
+    "value": "至自然态消退",
+    "unit": "—",
+    "status": "已定",
+    "notes": "与自然元素条同生共死"
+  },
+  "wreath.range": {
+    "group": "花环",
+    "name": "花环范围",
+    "value": 1,
+    "unit": "格",
+    "status": "占位",
+    "notes": "围绕单位的半径（占位 1 格），最终待定"
+  },
+  "wreath.move": {
+    "group": "花环",
+    "name": "花环是否随单位移动",
+    "value": "跟随单位移动",
+    "unit": "—",
+    "status": "已定",
+    "notes": "挂在单位身上的光环；多个单位同时自然爆发时各自独立"
+  },
+  "wreath.tickDamage": {
+    "group": "花环",
+    "name": "花环每回合伤害",
+    "value": 5,
+    "unit": "点",
+    "status": "已定",
+    "notes": "每回合开始时对花环内所有单位造成 5 点草元素伤害"
+  },
+  "wreath.tickAttach": {
+    "group": "花环",
+    "name": "花环伤害的附着量",
+    "value": 5,
+    "unit": "点",
+    "status": "已定",
+    "notes": "该次伤害同时附着 5 点草元素量"
+  },
+  "wreath.stack": {
+    "group": "花环",
+    "name": "花环可叠加",
+    "value": "是",
+    "unit": "—",
+    "status": "已定",
+    "notes": "原文「可叠加」"
+  },
+  "wreath.stackMax": {
+    "group": "花环",
+    "name": "花环叠加上限",
+    "value": 99,
+    "unit": "层",
+    "status": "占位",
+    "notes": "全场安全上限，数量设大，不属于机制本身"
+  },
+  "wreath.ignite": {
+    "group": "花环",
+    "name": "点燃",
+    "value": "额外施加 1 层燃烧",
+    "unit": "—",
+    "status": "已定",
+    "notes": "受火元素附着时点燃"
+  },
+  "wreath.douse": {
+    "group": "花环",
+    "name": "熄灭",
+    "value": "熄灭已点燃的花环",
+    "unit": "—",
+    "status": "已定",
+    "notes": "受水 / 冰元素附着时"
+  },
+  "wreath.empower": {
+    "group": "花环",
+    "name": "强化",
+    "value": "额外 5 点雷元素伤害（元素量 5）",
+    "unit": "—",
+    "status": "已定",
+    "notes": "受雷元素附着时"
+  },
+  "wreath.expand": {
+    "group": "花环",
+    "name": "扩大",
+    "value": "范围扩大",
+    "unit": "—",
+    "status": "待定",
+    "notes": "受风元素附着时；扩大后的格数 / 半径未定"
+  },
+  "wreath.combo": {
+    "group": "花环",
+    "name": "复合状态",
+    "value": "点燃 / 强化 / 扩大可共存",
+    "unit": "—",
+    "status": "已定",
+    "notes": null
+  },
+  "freeze.resistMinus": {
+    "group": "冰冻",
+    "name": "冰冻爆发冰元素抗性",
+    "value": -20,
+    "unit": "点",
+    "status": "已定",
+    "notes": "期间该单位冰元素抗性 -20"
+  },
+  "bar.dailyInherit": {
+    "group": "元素条",
+    "name": "跨日是否继承",
+    "value": "是",
+    "unit": "—",
+    "status": "已定",
+    "notes": "进入下一天不清除场上单位元素条，随日初基线继承"
+  },
+  "bar.resetClears": {
+    "group": "元素条",
+    "name": "7 回合清零时连带清除",
+    "value": "冻结/侵蚀/花环一并清除",
+    "unit": "—",
+    "status": "已定",
+    "notes": "强制清零是保底，只针对长期未参战单位；附着类状态一并清"
+  },
+  "bar.waterIceSplit": {
+    "group": "元素条",
+    "name": "水冰分量分摊规则",
+    "value": "按当前水冰比例分摊",
+    "unit": "—",
+    "status": "已定",
+    "notes": "水/冰条分别记录分量；除水冰外，火草雷风造成的增减按当前水冰比例分摊，保持比例不变"
+  },
+  "bar.waterIceConvert": {
+    "group": "元素条",
+    "name": "水冰条类型判定",
+    "value": "分量高者为条类型",
+    "unit": "—",
+    "status": "已定",
+    "notes": "总量达 100 判进爆发；读水/冰分量决定进潮涌还是冰冻"
+  },
+  "burst.noConvertDuring": {
+    "group": "爆发",
+    "name": "爆发期间禁止类型转化",
+    "value": "是",
+    "unit": "—",
+    "status": "已定",
+    "notes": "潮涌/冰冻爆发期间即使受水/冰附着也不允许突然转化类型"
+  },
+  "attach.pureAttachCount": {
+    "group": "附着",
+    "name": "纯附着是否计入元素伤害计数",
+    "value": "否",
+    "unit": "—",
+    "status": "已定",
+    "notes": "只附着不造成伤害的效果不计入「造成元素伤害」类计数（不是造成 0 点伤害）"
+  },
+  "burst.fireBurstDamage": {
+    "group": "爆发",
+    "name": "灼燃爆发入场火伤",
+    "value": "角色 20% 攻击力",
+    "unit": "—",
+    "status": "已定",
+    "notes": "进入灼燃爆发时，对该单位及周围同阵营单位造成相当于角色 20% 攻击力的火元素伤害"
+  }
+};

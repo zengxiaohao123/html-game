@@ -1,5 +1,5 @@
 // tools/smoke-expand.mjs —— 农场扩建 I 型 / II 型冒烟测试
-// 依据：物品库 ITM-BK-003 / ITM-BK-004 描述与备注；设计文档 v0.5 §2.1.1
+// 依据：数据库 ITM-BK-003 / ITM-BK-004 描述与备注；设计文档 v0.5 §2.1.1
 //
 // 覆盖：
 //   X1 初始地图尺寸 / 外圈索引口径不变（3×3，8 外圈，1 栅栏）
@@ -9,7 +9,7 @@
 //   X5 多次扩建 + 上限边界：3×I + 3×II → 6×6，背包耗尽后不再扩建
 //   X6 存读档往返：当天存档回日初口径（尺寸/道具复原）；跨日采集后保留扩建尺寸
 //   X7 旧存档兼容：缺少 rows/cols 的旧档按 size 还原（3×3）且不崩溃
-//   X8 背包数量扣减 + 无目标直接使用；描述与物品库逐字一致
+//   X8 背包数量扣减 + 无目标直接使用；描述与数据库逐字一致
 //   X9 回档/跨日：扩建受日初基线约束（尺寸与道具一起回滚 / 跨日保留）
 //   X10 栅栏内地形：扩建新格随机地形、地形可放置进栅栏、设施/技能仍不可
 //   X11 索引重映射：映射表 API（外圈/栅栏 idx、row·col）双向一致；设施所在格、
@@ -208,7 +208,7 @@ head('X2 I 型：长度（列数）+1');
   // 栅栏新格与外围新格同一套地形分布；已存在的初始栅栏格不回溯
   const newFenceCell = gs.map.fence[1];
   check(VALID_TERRAIN.has(newFenceCell.terrain), '扩建新增栅栏格按 §4 抽随机地形', newFenceCell.terrain);
-  check(newFenceCell.terrainAmount === TERRAINS[newFenceCell.terrain].elementAmount,
+  check(newFenceCell.terrainAmount === TERRAINS[newFenceCell.terrain].terrainAmount,
     '新栅栏格地形量与该地形一致', { t: newFenceCell.terrain, amt: newFenceCell.terrainAmount });
   check(gs.map.fence[0].terrain === 'terrain_none', '已存在的初始栅栏格保持无地形（不回溯）', gs.map.fence[0].terrain);
   check(gs.capacity.friendly === 5, '扩建后容量上限立即 +1（无需其它操作）', gs.capacity.friendly);
@@ -359,8 +359,8 @@ head('X8 背包/文本');
   check(InventorySystem.countItem(gs, ID_LEN) === 3, '初始背包 I 型 = 3');
   check(InventorySystem.countItem(gs, ID_WID) === 3, '初始背包 II 型 = 3');
   check(POTIONS[ID_LEN] && POTIONS[ID_WID], 'POTIONS 已登记两个扩建道具');
-  check(POTIONS[ID_LEN].description === ITEMS[ID_LEN].description, 'I 型描述与物品库逐字一致', POTIONS[ID_LEN].description);
-  check(POTIONS[ID_WID].description === ITEMS[ID_WID].description, 'II 型描述与物品库逐字一致', POTIONS[ID_WID].description);
+  check(POTIONS[ID_LEN].description === ITEMS[ID_LEN].description, 'I 型描述与数据库逐字一致', POTIONS[ID_LEN].description);
+  check(POTIONS[ID_WID].description === ITEMS[ID_WID].description, 'II 型描述与数据库逐字一致', POTIONS[ID_WID].description);
   check(ITEMS[ID_LEN].description === '农场的长度增加1格', 'I 型玩家可见文本', ITEMS[ID_LEN].description);
   check(ITEMS[ID_WID].description === '农场的宽度增加1格', 'II 型玩家可见文本', ITEMS[ID_WID].description);
 
@@ -418,12 +418,12 @@ head('X10 栅栏内地形放置');
 
   const r1 = BuildSystem.placeFenceTerrain(gs, 0, 1, 'terrain_ice');
   check(r1.ok && gs.map.fence[1].terrain === 'terrain_ice', '地形可放到栅栏内任意格', r1);
-  check(gs.map.fence[1].terrainAmount === TERRAINS.terrain_ice.elementAmount, '栅栏格地形量正确写入');
+  check(gs.map.fence[1].terrainAmount === TERRAINS.terrain_ice.terrainAmount, '栅栏格地形量正确写入');
   check(InventorySystem.countItem(gs, 'terrain_ice') === before - 1, '放置扣 1 个地形道具');
 
   gs.map.fence[1].terrainAmount = 0; // 消耗后重复施加
   const r2 = BuildSystem.placeFenceTerrain(gs, 0, 1, 'terrain_ice');
-  check(r2.ok && gs.map.fence[1].terrainAmount === TERRAINS.terrain_ice.elementAmount, '重复施加同种地形：地形量回满');
+  check(r2.ok && gs.map.fence[1].terrainAmount === TERRAINS.terrain_ice.terrainAmount, '重复施加同种地形：地形量回满');
 
   check(!BuildSystem.placeFenceTerrain(gs, 1, 0, 'terrain_ice').ok, '越界栅栏格被拒绝');
   const skillId = Object.keys(SKILLS)[0];

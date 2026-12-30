@@ -1,5 +1,5 @@
 // src/data/terrains.js
-// 地形表 —— 对齐《物品库》TRN-000 ~ TRN-003（设计文档 v0.5 §4）
+// 地形表 —— 对齐《数据库》TRN-000 ~ TRN-003（设计文档 v0.5 §4）
 //
 // v0.5 的变化：
 //   1. 地形升为一级物品分类：背包里是物品，拖到地块后变成该格的「状态」；
@@ -7,7 +7,7 @@
 //      它来自早期把【粘液】debuff 误当地形，v0.5 已无此概念；
 //   3. 地块生成时的初始地形分布：50% 无地形 / 40% 草地 / 10% 水面。
 //
-// id 与物品库一致（terrain_*），这样「背包里的地形物品」与「地块上的 terrain 字段」
+// id 与数据库一致（terrain_*），这样「背包里的地形物品」与「地块上的 terrain 字段」
 // 是同一个字符串，放置时不需要任何转换。
 //
 // 兼容：旧存档/旧代码里可能还写着 'none' / 'grass' / 'water' / 'mud'，
@@ -19,7 +19,7 @@ export const TERRAINS = {
     id: 'terrain_none',
     key: 'none',
     name: '无地形',
-    elementAmount: 0,      // 无地形没有元素量
+    terrainAmount: 0,      // 无地形没有地形量
     blocksMove: false,
     description: ITEMS.terrain_none.description,
   },
@@ -27,7 +27,7 @@ export const TERRAINS = {
     id: 'terrain_grass',
     key: 'grass',
     name: '草地',
-    elementAmount: 10,
+    terrainAmount: 10,
     blocksMove: false,
     description: ITEMS.terrain_grass.description,
   },
@@ -35,7 +35,7 @@ export const TERRAINS = {
     id: 'terrain_water',
     key: 'water',
     name: '水面',
-    elementAmount: 10,
+    terrainAmount: 10,
     blocksMove: false,     // v0.5 明确：水面不阻碍移动
     description: ITEMS.terrain_water.description,
   },
@@ -43,18 +43,18 @@ export const TERRAINS = {
     id: 'terrain_ice',
     key: 'ice',
     name: '冰面',
-    elementAmount: 10,
+    terrainAmount: 10,
     blocksMove: false,     // 不阻挡，但会强制滑行
     slippery: true,        // 徒步进入时被迫向前滑行（见 MovementSystem）
     description: ITEMS.terrain_ice.description,
   },
   // v0.6 §9.6「小径」：初始无效果；连通后所在地块被视为外圈地块。
-  // 无元素量，不会因元素量耗尽改变地形（用户裁定 23）。
+  // 无地形量，不会因地形量耗尽改变地形（用户裁定 23）。
   terrain_path: {
     id: 'terrain_path',
     key: 'path',
     name: '小径',
-    elementAmount: 0,
+    terrainAmount: 0,
     blocksMove: false,
     description: ITEMS.terrain_path.description,
   },
@@ -99,9 +99,9 @@ export function getTerrain(value) {
   return TERRAINS[normalizeTerrain(value)];
 }
 
-/** 该地形是否还有元素量可消耗 */
+/** 该地形是否还有地形量可消耗 */
 export function terrainHasElement(value) {
-  return getTerrain(value).elementAmount > 0;
+  return getTerrain(value).terrainAmount > 0;
 }
 
 /** 按权重从指定池中随机一个初始地形 id */

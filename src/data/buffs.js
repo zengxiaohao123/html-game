@@ -201,7 +201,7 @@ export const BUFFS = {
     phase3Implemented: true,
   },
 
-  // 魔导书《土豆地雷》附带状态：词条字典已定义，此处登记为真实生效的 debuff
+  // 魔导书《土豆地雷》附带状态：术语总览已定义，此处登记为真实生效的 debuff
   stunned: {
     id: 'stunned',
     name: '晕眩',
