@@ -234,16 +234,17 @@ export function calculateDamage(opts) {
   }
 
   // ── 4.5 统一乘区：元素加成 / 抗性 / 护盾 / 伤害加成 / 最终伤害加成 / 易伤 / 减伤 ──
-  // 元素条·反应预判（2026-12-30 裁定：每段独立判定、立即生效）：
-  // 在伤害结算前，基于当前爆发状态判定本段是否触发反应；触发则立即扣量清零，本段 +50%。
-  const reactionTriggered = !realDamage && defender
-    ? ElementBarSystem.previewReaction(defender, dmgElement) : false;
+  // 【元素附着优先于伤害】（2026-12-30 裁定）：
+  // 命中结算统一入口 processHit：① 读侵蚀（本段吃）② 反应判定（打破爆发）③ 普通附着（未触发时）
+  // 元素条在伤害结算前已更新完毕，下一段基于新状态。
+  const attackCode = opts.skill?.libCode || opts.attackCode;
+  const hitResult = (!realDamage && defender && dmgElement && dmgElement !== 'physical')
+    ? ElementBarSystem.processHit(gs, defender, dmgElement, { attackCode })
+    : { erosionMods: null, reactionTriggered: false };
 
   const defenderBuffs = buffListFor(gs, defender);
-  // 元素条·侵蚀减抗（潮涌爆发期间）：作为 add 注入抗性修正
-  const erosionMods = ElementBarSystem.erosionResistMods(gs, defender);
-  if (erosionMods) {
-    for (const [el, add] of Object.entries(erosionMods)) {
+  if (hitResult.erosionMods) {
+    for (const [el, add] of Object.entries(hitResult.erosionMods)) {
       defenderBuffs.push({ id: 'erosion_resist', params: { resistanceMod: { element: el, add } } });
     }
   }
@@ -266,8 +267,8 @@ export function calculateDamage(opts) {
     if (frozenBonus > 0) finalDamage = Math.floor(finalDamage * (1 + frozenBonus));
   }
 
-  // 元素条·反应 +50%（本段已在上面预判触发）
-  if (reactionTriggered) {
+  // 元素条·反应 +50%（本段已在 processHit 预判触发）
+  if (hitResult.reactionTriggered) {
     finalDamage = Math.floor(finalDamage * 1.5);
     devLog.info('[ElementBar] 反应 +50% →', finalDamage);
   }
@@ -364,15 +365,7 @@ export function calculateDamage(opts) {
     });
   }
 
-  // ── 9.5 元素条附着（2026-12-30）──
-  // 技能伤害命中 → 按攻击表附着对应元素量；物理/真实不附着。
-  // skill.libCode 由 SkillSystem 传入（opts.skill.libCode），缺省则不附着。
-  if (gs && defender && !realDamage && dmgElement && dmgElement !== 'physical') {
-    const attackCode = opts.skill?.libCode || opts.attackCode;
-    if (attackCode) {
-      ElementBarSystem.applyAttachment(gs, defender, dmgElement, undefined, { attackCode });
-    }
-  }
+  // ── 9.5 元素条附着已并入 processHit（4.5 节），此处不再重复附着 ──
 
   // ── 10. 生命归 0 惩罚（§5.4，如果最终还是打到 0） ──
   if (defender === player && player.hp <= 0 && !opts._skipDeathPenalty) {
@@ -537,15 +530,14 @@ export function applyElementalDamageToCreature(gs, target, amount, element = 'ph
   if (element === 'grass') dmg = Math.floor(dmg * FieldEffects.grassElementMultiplier(gs));
 
   // 统一乘区：抗性 / 伤害加成 / 最终伤害加成 / 易伤 / 减伤（设施伤害没有角色归属，不读攻击方加成 / 暴击 / 闪避）
-  // 元素条·反应预判（每段独立、立即生效）
-  const reactionTriggered = !extra.realDamage
-    ? ElementBarSystem.previewReaction(target, element) : false;
+  // 【元素附着优先于伤害】：命中结算统一入口 processHit
+  const hitResult = (!extra.realDamage && element && element !== 'physical')
+    ? ElementBarSystem.processHit(gs, target, element, { attackCode: extra.attackCode })
+    : { erosionMods: null, reactionTriggered: false };
 
   const defenderBuffs = buffListFor(gs, target);
-  // 元素条·侵蚀减抗（潮涌爆发期间）
-  const erosionMods = ElementBarSystem.erosionResistMods(gs, target);
-  if (erosionMods) {
-    for (const [el, add] of Object.entries(erosionMods)) {
+  if (hitResult.erosionMods) {
+    for (const [el, add] of Object.entries(hitResult.erosionMods)) {
       defenderBuffs.push({ id: 'erosion_resist', params: { resistanceMod: { element: el, add } } });
     }
   }
@@ -559,16 +551,12 @@ export function applyElementalDamageToCreature(gs, target, amount, element = 'ph
   });
 
   let finalDamage = resolved.finalDamage;
-  // 元素条·反应 +50%（本段已预判触发）
-  if (reactionTriggered) finalDamage = Math.floor(finalDamage * 1.5);
+  // 元素条·反应 +50%（本段已在 processHit 预判触发）
+  if (hitResult.reactionTriggered) finalDamage = Math.floor(finalDamage * 1.5);
 
   const applied = applyDamage(target, finalDamage, { element, isReal: !!extra.realDamage, ...extra });
 
-  // 元素条附着（2026-12-30）：设施/投射物命中 → 按攻击表附着
-  // extra.attackCode 由 ProjectileSystem / MineSystem 传入（ATK-F-*）；物理/真实不附着。
-  if (gs && target && !extra.realDamage && element && element !== 'physical' && extra.attackCode) {
-    ElementBarSystem.applyAttachment(gs, target, element, undefined, { attackCode: extra.attackCode });
-  }
+  // 元素条附着已并入 processHit（4.5 节），此处不再重复附着。
 
   return {
     finalDamage,

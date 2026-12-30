@@ -78,6 +78,10 @@ export function applyAttachment(gs, target, element, amount, opts = {}) {
     element = seg.element || element;
     amount = seg.attach;
   }
+  // 回退：显式 amount 优先；无 attackCode 且无 amount 时用默认附着量（占位）
+  if (typeof amount !== 'number' || amount <= 0) {
+    amount = opts.defaultAttach ?? 25;
+  }
 
   if (!element || element === 'physical' || element === 'true') return null; // 物理/真实不附着
   if (!(amount > 0)) return null;
@@ -307,6 +311,40 @@ function endBurstImmediate(bar) {
   bar.noChangeTurns = 0;
 }
 
+/**
+ * 【命中结算统一入口】（2026-12-30 裁定：附着优先于伤害）
+ * 把"命中"抽象成可被动画驱动的入口（未来多段伤害有动画时，逐段调本函数）。
+ *
+ * 顺序（严格按用户口径）：
+ *   ① 先读当前爆发状态下的侵蚀减抗（本段伤害要吃侵蚀，即使本段会打破爆发）
+ *   ② 再判定反应（附着触发）：若克制爆发类型 → 直接 -100、退出爆发，跳过普通附着增减
+ *   ③ 若未触发反应 → 普通附着增减（成条/加量/克制减少）
+ *   ④ 返回本段伤害所需的修饰 { erosionMods, reactionTriggered }
+ *
+ * 调用方（CombatSystem）拿到修饰后再结算伤害。下一段命中时，元素条已是本段结算后的新状态。
+ *
+ * @returns {{erosionMods:object|null, reactionTriggered:boolean}}
+ */
+export function processHit(gs, target, element, opts = {}) {
+  if (!target?.elementBar) return { erosionMods: null, reactionTriggered: false };
+
+  // ① 先读侵蚀（爆发还在时读；若本段打破爆发，侵蚀已被本段"读到"并生效于本段伤害）
+  const erosionMods = erosionResistMods(gs, target);
+
+  // ② 反应判定（附着触发）
+  const reactionTriggered = previewReaction(target, element);
+
+  // ③ 若未触发反应 → 普通附着增减（成条/加量/克制减少）
+  if (!reactionTriggered && element && element !== 'physical' && element !== 'true') {
+    applyAttachment(gs, target, element, undefined, {
+      isDamageHit: true,
+      attackCode: opts.attackCode,
+    });
+  }
+
+  return { erosionMods, reactionTriggered };
+}
+
 /** 风附着 → 扩散（swirl.range=半径 1 米 / swirl.damage=角色10%攻击力 / swirl.attach=25） */
 function triggerSwirl(gs, target, bar) {
   const range = P('swirl.range') ?? '半径 1 米';
@@ -459,6 +497,7 @@ export const ElementBarSystem = {
   ensureElementBar,
   applyAttachment,
   previewReaction,
+  processHit,
   tickElementBars,
   erosionResistMods,
   isFrozen,
