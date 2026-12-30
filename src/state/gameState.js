@@ -79,9 +79,8 @@ export function createInitialState(opts = {}) {
     // ── 玩家 ──
     player: {
       faction: 'party',     // 我方共用实体（含全部角色属性；见 data/factions.js）
-      x: HOME_IDX,          // 初始在家（左下）
-      y: 0,                 // 外圈格索引模式下 y 暂不使用
-      // v0.6：玩家可站在生效小径所在的栅栏格；loc 是权威位置，x/position 仅为兼容镜像
+      x: HOME_IDX,          // 初始在家（左下；兼容镜像，权威位置见 loc）
+      // v0.6：玩家可站在生效小径所在的栅栏格；loc 是权威位置
       loc: { kind: 'outer', idx: HOME_IDX },
       hp: 100,
       maxHp: 100,
@@ -90,7 +89,6 @@ export function createInitialState(opts = {}) {
       maxStamina: 8,
       minStamina: -3,
       gold: clampGold(opts.gold ?? INITIAL_GOLD),   // 正式版 0；测试脚本可传 { gold } 覆盖
-      position: 'outer',
       // Phase 4 天赋相关字段
       dodgeRate: 0,              // 蹁跹天赋
       nextMoveNoStamina: false,  // 芋圆精灵
@@ -169,8 +167,7 @@ export function createInitialState(opts = {}) {
     },
 
     // ── 祝福 ──
-    // Phase 2A 说明：全局 blessingQueue 已废弃，blessed 状态统一挂 tile.states[]（tile 级真相源）
-    blessingQueue: [],  // 保留字段兼容存档，但已不参与游戏逻辑
+    // Phase 2A 起：blessed 状态统一挂 tile.states[]（tile 级真相源），不再有全局 blessingQueue
 
     // ── 建造模式 ──
     buildMode: false,

@@ -95,7 +95,6 @@ export function capture(gs) {
   base.uiState = dayStartUiState();
   base.buildMode = false;
   base.pendingSleepStaminaBonus = 0;
-  base.blessingQueue = [];
   delete base.blessLockUntilMs;
 
   // 投射物是实时实体，不写入日初基线
@@ -140,7 +139,6 @@ export function install(baseline, nowMs = Date.now()) {
   gs.uiState.lastMoveAt = 0; // 运行时墙钟从 0 起算（仅内存，不入档）
   gs.buildMode = false;
   gs.pendingSleepStaminaBonus = 0;
-  gs.blessingQueue = [];
   delete gs.blessLockUntilMs;
 
   // 生物：按基线 pos/dir 重建，lastMoveTs 仅做错峰（不入档）

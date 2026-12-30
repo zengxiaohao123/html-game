@@ -167,7 +167,8 @@ export function normalizeToDayStart(gs) {
   gs.uiState = { selectedTileIdx: null, infoTab: 'content', activePanel: null };
   gs.buildMode = false;
   gs.pendingSleepStaminaBonus = 0;
-  gs.blessingQueue = [];
+  // 旧档可能带已废弃的全局 blessingQueue（Phase 2A 前）：读档时清掉，不跟入新 schema
+  if ('blessingQueue' in gs) gs.blessingQueue = [];
 
   // 4) 回合号：新档恒为 0（旧档的「绝对回合」语义已在上方补丁中消费）
   gs.turn = 0;
