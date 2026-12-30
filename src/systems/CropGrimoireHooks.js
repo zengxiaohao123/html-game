@@ -7,7 +7,7 @@
 
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
-import { HookDispatcher } from '../core/HookDispatcher.js';
+import { HookDispatcher, wireOnceByEpoch } from '../core/HookDispatcher.js';
 import { devLog } from '../core/Logger.js';
 import * as Geometry from '../core/Geometry.js';
 import { hasGrimoire } from './PassiveItemSystem.js';
@@ -35,11 +35,7 @@ let wiredEpoch = -1;
 let listenersAttached = false;
 let stepAttached = false;
 
-function wireHooks() {
-  // 与 PassiveItemSystem 相同的 epoch 守卫：clearAll 之后才补挂，避免重复叠加
-  if (wiredEpoch === HookDispatcher.epoch) return;
-  wiredEpoch = HookDispatcher.epoch;
-
+function wireHooksInner() {
   // 【每一日开始时】土豆地雷：每个土豆田块埋下 1 个，场上至多 5 个
   HookDispatcher.register('onDailyStart', ({ gs }) => {
     if (!hasGrimoire(gs, GRIMOIRE_POTATO_MINE)) return;
@@ -112,6 +108,11 @@ function attachListeners(getGS) {
   stepAttached = true;
 }
 
+/** 按 epoch 补挂 hook（clearAll 之后自动重挂一次） */
+function wireHooks() {
+  wiredEpoch = wireOnceByEpoch(wireHooksInner, wiredEpoch);
+}
+
 /**
  * 初始化（main.js 在 initPassiveItems 之后调用）
  * @param {() => object} getGS
@@ -123,7 +124,7 @@ export function initCropGrimoires(getGS) {
   EventBus.on(GE.BOOT, () => { wireHooks(); });
 }
 
-/** 测试 / 重开时手动补挂（幂等） */
+/** 测试 / 重开时手动补挂（幂等：epoch 未变则不重挂） */
 export function rewireCropGrimoires() {
   wireHooks();
 }

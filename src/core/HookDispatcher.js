@@ -5,20 +5,7 @@
 //   - data/*.js 中的设施/技能/状态对象在初始化时调用 HookDispatcher.register()
 //   - systems 层在合适时机只做 HookDispatcher.fire(hookType, params)
 //
-// hook 类型（新增时同步到 architecture-spec §2.2）：
-//   onEnter             角色进入某格（最终停留）
-//   onPass              角色经过某格（路径上所有格 + 最终格）
-//   onBlessed           某格被挂上祝福状态
-//   onTurnStart         回合开始时（回合计数 +1 之后、回合内其它结算之前）
-//   onDailyStart        每日开始时
-//   onSleep             睡觉时
-//   onReplace           地块内容被替换（帐篷专用：旧内容回背包）
-//   onUseSkill          角色使用技能时（用于豌豆架）
-//   onEveryNTurn        每 N 回合（用于豌豆架每 2 回合限 1 次）
-//   onCreatureDefeated  生物被击败时
-//   onCreatureAdded     生物增加时（玉米田块）
-//   onEventResolve      事件/选项结算时
-//   onProduce           产出任意产物时（【产出时】）
+// hook 类型的权威清单就是下方 HOOK_TYPES 数组（新增类型请同步更新 architecture-spec §2.2）。
 
 export const HOOK_TYPES = [
   'onEnter',           // 进入时：仅最终停留格
@@ -50,12 +37,35 @@ const registry = new Map();
 // 地块级 fire 守卫（由 SuppressSystem 注册）：被【压制】的地块，其进入/经过/受祝福特性不结算
 const fireGuards = [];
 
-// 初始化 10 种 hook 类型的空数组
+// 初始化全部 hook 类型的空数组
 for (const t of HOOK_TYPES) registry.set(t, []);
+
+// clearAll 的累计次数：模块初始化阶段据此判断"是否需要补挂 hook"
+let epochCounter = 0;
+
+/**
+ * 按 epoch 保证 wireFn 只执行一次（clearAll 之后自动补挂一次）。
+ *
+ * 背景：GameDirector.start() 会 HookDispatcher.clearAll()，把模块初始化时挂的 hook 一并清掉；
+ * 之后通过 BOOT 事件补挂。以前每个模块各自复制一份
+ *   let wiredEpoch = -1; function wireHooks() { if (wiredEpoch === HookDispatcher.epoch) return; wiredEpoch = HookDispatcher.epoch; ... }
+ * 样板，4 个系统复制了 4 遍。统一走这里：模块内仍持有一个 `let wiredEpoch = -1`，
+ * 但判断与回填由本函数完成。
+ *
+ * @param {function()} wireFn 真正注册 hook 的函数
+ * @param {number} lastEpoch 上次执行时的 epoch（模块内 let 变量的当前值）
+ * @returns {number} 回填后的 epoch（无论是否真的执行）
+ */
+export function wireOnceByEpoch(wireFn, lastEpoch) {
+  if (lastEpoch === epochCounter) return epochCounter;
+  wireFn();
+  return epochCounter;
+}
 
 export const HookDispatcher = {
   /** clearAll 的累计次数：供在模块初始化阶段注册 hook 的模块判断"是否需要补挂" */
-  epoch: 0,
+  get epoch() { return epochCounter; },
+
   /**
    * 注册 fire 守卫：在派发 hook 前判断本次载荷是否应整体跳过。
    * 守卫不随 clearAll 清除（它描述的是规则，不是临时 hook）。
@@ -109,7 +119,7 @@ export const HookDispatcher = {
    */
   clearAll() {
     for (const t of registry.keys()) registry.set(t, []);
-    this.epoch += 1;
+    epochCounter += 1;
   },
 
   /**

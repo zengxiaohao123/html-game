@@ -11,7 +11,7 @@
 
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
-import { HookDispatcher } from '../core/HookDispatcher.js';
+import { HookDispatcher, wireOnceByEpoch } from '../core/HookDispatcher.js';
 import { devLog } from '../core/Logger.js';
 import { COLLECTIBLES } from '../data/collectibles.js';
 import { ITEMS } from '../data/items.js';
@@ -28,11 +28,8 @@ import { tickAlcoholAddiction } from './AlcoholGrimoires.js';
 let wiredEpoch = -1;
 let hpListenerAttached = false;
 
-/** 挂常驻/触发型收藏品的 hook */
-function wireHooks() {
-  if (wiredEpoch === HookDispatcher.epoch) return;
-  wiredEpoch = HookDispatcher.epoch;
-
+/** 挂常驻/触发型收藏品的 hook（实际注册逻辑；外层 wireHooks 按 epoch 去重） */
+function wireHooksInner() {
   // 睡觉时：皇家枕头回 15% 生命
   HookDispatcher.register('onSleep', ({ gs }) => {
     if (InventorySystem.countItem(gs, 'collectible_royal_pillow') < 1) return;
@@ -79,6 +76,11 @@ function wireHooks() {
     produce(gs, { ref, itemId: 'item_wheat', qty: 1 });
     devLog.info('[Passive] 黄金浪 经过田块', typeof ref === 'number' ? ref : `f:${ref.row},${ref.col}`, '→ 小麦 +1');
   });
+}
+
+/** 按 epoch 补挂 hook（clearAll 之后自动重挂一次） */
+function wireHooks() {
+  wiredEpoch = wireOnceByEpoch(wireHooksInner, wiredEpoch);
 }
 
 export function hasGrimoire(gs, id) {

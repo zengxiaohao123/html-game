@@ -15,7 +15,7 @@
 
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
-import { HookDispatcher } from '../core/HookDispatcher.js';
+import { HookDispatcher, wireOnceByEpoch } from '../core/HookDispatcher.js';
 import { devLog } from '../core/Logger.js';
 import { ITEMS } from '../data/items.js';
 import { POTIONS } from '../data/potions.js';
@@ -273,12 +273,13 @@ export function onSleep(gs) {
   return total;
 }
 
-/** 初始化：把放置型道具的睡觉结算挂到 onSleep */
+/** 初始化：把放置型道具的睡觉结算挂到 onSleep（外层 wireHooks 按 epoch 去重） */
 let wiredEpoch = -1;
-function wireHooks() {
-  if (wiredEpoch === HookDispatcher.epoch) return;
-  wiredEpoch = HookDispatcher.epoch;
+function wireHooksInner() {
   HookDispatcher.register('onSleep', ({ gs }) => onSleep(gs));
+}
+function wireHooks() {
+  wiredEpoch = wireOnceByEpoch(wireHooksInner, wiredEpoch);
 }
 export function initUseItems() {
   wireHooks();

@@ -1,7 +1,7 @@
 // 本批 48 本魔导书的统一装配层：一次性注册 hooks、日初清理、实时投射物与结界同步。
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
-import { HookDispatcher } from '../core/HookDispatcher.js';
+import { HookDispatcher, wireOnceByEpoch } from '../core/HookDispatcher.js';
 import { contentEntries, fenceIdxOf } from '../core/TileAccess.js';
 import { getRealtimeClock } from './RealtimeClock.js';
 import { syncGrimoireValueMultipliers, setGrimoireValueGs, initGrimoireValueSystem } from './GrimoireValueSystem.js';
@@ -43,14 +43,11 @@ function refreshVioletAuraTiles(gs) {
 }
 
 /**
- * 魔导书 hook 装配。
+ * 魔导书 hook 装配（实际注册逻辑；外层 wireHooks 按 epoch 去重）。
  * GameDirector.start() 会 HookDispatcher.clearAll()，所以 BOOT 后必须按 epoch 重新挂一次；
  * 否则这些魔导书的【经过时】等 hook 会在开局时被清空。
  */
-function wireHooks() {
-  if (wiredEpoch === HookDispatcher.epoch) return;
-  wiredEpoch = HookDispatcher.epoch;
-
+function wireHooksInner() {
   registerCabbageGrimoires();
   registerStarfruitGrimoires();
   registerSunflowerGrimoires();
@@ -74,6 +71,11 @@ function wireHooks() {
   HookDispatcher.register('onPlace', ({ gs }) => syncGrimoireAuras(gs));
   HookDispatcher.register('onEnter', ({ gs }) => syncGrimoireAuras(gs));
   HookDispatcher.register('onDailyEnd', ({ gs }) => syncGrimoireAuras(gs));
+}
+
+/** 按 epoch 补挂 hook（clearAll 之后自动重挂一次） */
+function wireHooks() {
+  wiredEpoch = wireOnceByEpoch(wireHooksInner, wiredEpoch);
 }
 
 export function initGrimoireBatch(getGS) {
