@@ -22,7 +22,9 @@
 import { EventBus } from '../core/EventBus.js';
 import { GE } from '../core/GameEvents.js';
 import { devLog } from '../core/Logger.js';
+import { Random } from '../core/Random.js';
 import { ELEMENT_BAR_PARAMS, ATTACKS } from '../data/generated/library.js';
+import { factionOf as baseFactionOf } from '../data/factions.js';
 import { CombatSystem } from './CombatSystem.js';
 
 const P = (key) => (ELEMENT_BAR_PARAMS[key] ? ELEMENT_BAR_PARAMS[key].value : undefined);
@@ -257,16 +259,19 @@ function burstFireDamage(gs, target, bar) {
  *   · 我方：玩家角色、我方召唤物（未来）
  *   · 中立：友善生物
  *   · 敌人：危险生物、高危生物
+ *
+ * 【唯一真相源】2026-12-30 整改：判定收敛到 data/factions.js 的 factionOf
+ *   （返回 party/friendly/hostile），此处只做语义映射。
+ *   原实现读 unit.dangerLevel 字段，但生物实体实际用 category 字段，
+ *   导致所有生物被误判为 neutral。现修正。
  */
 function factionOf(gs, unit) {
   if (!unit) return 'neutral';
-  if (gs.player && unit === gs.player) return 'ally';
-  if (unit.kind && unit.hp !== undefined) {
-    // 生物阵营：按 dangerLevel 分（友善=中立，危险/高危=敌人）
-    const dl = unit.dangerLevel || unit.danger_level || 'friendly';
-    if (dl === 'friendly' || dl === 0) return 'neutral';
-    return 'enemy';
-  }
+  // gs.player 显式带 faction:'party'，直接交给 baseFactionOf 处理
+  const f = baseFactionOf(unit);
+  if (f === 'party') return 'ally';
+  if (f === 'friendly') return 'neutral';
+  if (f === 'hostile') return 'enemy';
   return 'neutral';
 }
 
@@ -356,10 +361,10 @@ function triggerSwirl(gs, target, bar) {
   const dmgRate = 0.10; // swirl.damage = 角色 10% 攻击力
   const atk = gs.player?.atk || 0;
   let dmg = Math.floor(atk * dmgRate);
-  // 暴击（用角色基础暴击率）
+  // 暴击（用角色基础暴击率）——走核心 Random.chance，保留种子化扩展空间
   const critRate = 0.05; // BASE_CRIT_RATE
   let isCrit = false;
-  if (Math.random() < critRate) { dmg = Math.floor(dmg * 1.5); isCrit = true; }
+  if (Random.chance(critRate)) { dmg = Math.floor(dmg * 1.5); isCrit = true; }
   const triggerFaction = factionOf(gs, target);
   for (const u of allUnits(gs)) {
     if (u === target) continue;

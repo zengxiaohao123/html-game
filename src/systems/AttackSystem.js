@@ -21,9 +21,9 @@
 //     1. 从 ATTACKS 表查攻击定义（ctx.code）
 //     2. 取目标段（ctx.segment）的伤害/范围/索敌/附着
 //     3. 调 ctx.execDamage() —— 由调用方传入实际伤害结算（技能走完整管线，设施走简化管线）
-//     4. 结算后统一走 ElementBarSystem.applyAttachment 附着
+//     4. 附着由 execDamage 内部走 ElementBarSystem.processHit 完成（唯一入口），本函数不再二次附着
 // 技能与设施的伤害逻辑差异保留（技能有暴击/天赋/闪避，设施没有），
-// 但"附着"这一步强制统一，不再各写一套。
+// 但"附着"这一步强制统一到 processHit，不再各写一套。
 //
 // 【本骨架提供什么】
 //   · lookup(code)：按攻击编号取攻击定义（ATTACKS，来自数据库「攻击附着」表）
@@ -36,7 +36,6 @@
 //   · 不接线元素条（元素条运行时系统尚未实现，本文件只做数据侧入口）
 // ═══════════════════════════════════════════════════════════════════════════
 import { ATTACKS, ELEMENT_BAR_PARAMS } from '../data/generated/library.js';
-import { ElementBarSystem } from './ElementBarSystem.js';
 
 /**
  * 取攻击定义。
@@ -65,16 +64,15 @@ export function resolveAttack(gs, ctx) {
   if (!seg) return null;
 
   // 1. 结算伤害（调用方传入，技能走完整管线、设施走简化管线）
+  //    【附着唯一入口】execDamage 内部必须走 ElementBarSystem.processHit 完成附着，
+  //    本函数不再二次附着 —— 否则会双重附着（2026-12-30 整改）。
   let damageResult = null;
   if (typeof ctx.execDamage === 'function') {
     damageResult = ctx.execDamage(seg) || null;
   }
 
-  // 2. 统一附着（物理/真实/无附着段自动跳过）
-  const bar = ElementBarSystem.applyAttachment(gs, ctx.target, seg.element, seg.attach, {
-    attackCode: ctx.code,
-    segment: segIdx,
-  });
+  // 2. 取回当前目标元素条状态（只读，附着已由 execDamage→processHit 完成）
+  const bar = ctx.target ? ctx.target.elementBar : null;
 
   return { damageResult, bar };
 }
