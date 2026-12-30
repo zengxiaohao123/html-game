@@ -14,6 +14,11 @@
 //     不可变快照，期间 advance() 不推进逻辑积分（pos 冻结），但 renderPos 继续推进。
 //   - 绝不允许把 settling 延长到动画 / 飞字 / 淡出 / 面板打开期间；
 //     演出只消费各自的快照，不持有 settle 锁。
+//
+// ⚠️ 定位说明（2026-12-30 审查）：这套"快照冻结"是无动画阶段的过渡近似，
+//    不是长期设计。Godot 迁移时将替换为"锁定目标实例 id + 命中帧结算"方案
+//    （见 docs/技能命中与动画同步_方案.md）。本文件的 settling 逻辑届时整体废弃，
+//    不要原样翻译过去。
 
 import { snapshotGeometry } from '../core/Geometry.js';
 import { devLog } from '../core/Logger.js';
