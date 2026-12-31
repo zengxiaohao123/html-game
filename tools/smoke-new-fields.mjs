@@ -408,7 +408,7 @@ head('6. 啤酒花：邻水常规 1 + 额外 2 = 3；【产出时】独立于水
 }
 
 // ════════════════════════════════════════════════════════════
-head('7. 蘑菇：水面失效；日初储存 2；满 6 不产出不扩散；5/6 溢出才扩散');
+head('7. 蘑菇：水面失效；日初储存 2；满 6 不产出但超出部分扩散；5/6 溢出才扩散');
 {
   reset();
   put(ANCHOR, 'facility_mushroom', 'terrain_water');
@@ -422,13 +422,15 @@ head('7. 蘑菇：水面失效；日初储存 2；满 6 不产出不扩散；5/6
   const mushTiles = () => gs.map.outerTiles.filter((t) => t.contentId === 'facility_mushroom').length;
   const nFull = mushTiles();
   dayStart();
-  check(at(ANCHOR).contentState.mushroomStored === 6 && mushTiles() === nFull,
-    '储存已满 6/6：日初不再产出，也不扩散',
+  // 用户口径（2026-12-31 裁定）：满储 + 本次继续生产 = 超出，超出的部分不产出、改为扩散 1 块
+  check(at(ANCHOR).contentState.mushroomStored === 6 && mushTiles() === nFull + 1,
+    '储存已满 6/6：本次不产出，超出部分扩散 1 块',
     { stored: at(ANCHOR).contentState.mushroomStored, tiles: mushTiles() });
   at(ANCHOR).contentState.mushroomStored = 5;
   dayStart();
-  check(at(ANCHOR).contentState.mushroomStored === 6 && mushTiles() === nFull + 1,
-    '5/6 → 只落地 1 个，溢出扩散 1 块',
+  // 5/6 生产 2 个：存入 1 个（5→6），溢出 1 个 → 再扩散 1 块（累计 nFull + 满储扩散 1 + 溢出扩散 1）
+  check(at(ANCHOR).contentState.mushroomStored === 6 && mushTiles() === nFull + 2,
+    '5/6 → 存入 1 个，溢出部分再扩散 1 块',
     { stored: at(ANCHOR).contentState.mushroomStored, tiles: mushTiles() });
   // 扩散出的田块 = 独立真实田块：扩建后不消失，随地块一起重映射
   const probe = JSON.parse(JSON.stringify(gs));

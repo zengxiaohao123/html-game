@@ -2072,15 +2072,15 @@ head_('第 11 批：InfoPanel 技能详情只渲染一套（防重复 + 无 ⚡ 
   assert(activeNameNodes.length === 1,
     `主动技能详情标题只出现一套（实测 ${activeNameNodes.length} 套）`);
   const activeLines = String(activeSkill.description).split('\n').filter(Boolean);
-  // 主动技能描述行经特性渲染管线输出（trait-line / facility-desc-row 视分支而定），
-  // 不绑定具体类名：提取每行的"动词片段"（去项目符号/空格/括号）做包含校验，
-  // 容忍术语行内化造成的 span 拆分与标点差异。
+  // 主动技能描述行经 fieldContentRows → renderContentRows 输出为 trait-line，
+  // 术语行（【进入时】等）被 renderTermText 拆成 span 但 textContent 保留原文。
+  // 校验口径：rootText 去空白后，每行（同样去空白）应作为子串出现一次。
   const rootText = (infoPanel.root.textContent || '').replace(/\s+/g, '');
   for (const ln of activeLines) {
-    const plain = ln.replace(/[•\s【】：:，,。.]/g, '');
-    const probe = plain.slice(0, 8);
-    assert(probe.length >= 4 && rootText.includes(probe),
-      `主动技能描述行「${ln.slice(0, 14)}…」已渲染（缺失片段「${probe}」）`);
+    // trait 行的项目符号 • 由 CSS ::before 渲染、不入 textContent；比对时同样去掉
+    const plain = ln.replace(/\s+/g, '').replace(/^•/, '');
+    assert(rootText.includes(plain),
+      `主动技能描述行「${ln.slice(0, 14)}…」已渲染（缺失「${plain.slice(0, 12)}」）`);
   }
   assert(!hasText(infoPanel.root, '使用技能卡') && !hasText(infoPanel.root, '使用技能'),
     '主动技能信息区没有任何「使用技能」手动入口');
